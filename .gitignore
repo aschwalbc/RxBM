@@ -1,0 +1,9 @@
+## R-specific files
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+.DS_Store
+**/.DS_Store
+
+## Project files
