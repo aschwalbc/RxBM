@@ -26,13 +26,15 @@ survrx <- import(here("data", "fail", "survrx.csv"))
 short_df <- shortrx %>%
   filter(dur < 8) %>%
   filter(str_detect(as.character(reg), "^[^/]*R[^/]*(/[^/]*R[^/]*)*$")) %>% # Rifampicin-containing regimens throughout
-  select(dur, pop, fail = rlps_pct)
+  mutate(type = "fail") %>%
+  select(dur, pop, fail = rlps_pct, type)
 
 # 1.3 Survival data
 surv_df <- survrx %>%
   filter(dx == "all") %>%
   mutate(dur = 0) %>%
-  select(dur, pop, fail)
+  mutate(type = "mort") %>%
+  select(dur, pop, fail, type)
 
 # 1.4 Combine data
 df <- bind_rows(short_df, surv_df)
@@ -41,37 +43,85 @@ rm(list = setdiff(ls(), "df"))
 # 2. Fit ======
 # 2.1 Generalised linear model with quasibinomial family
 fit <- glm(fail ~ dur, family = quasibinomial(link = "logit"), weights = pop, data = df)
-pred_df <- data.frame(dur = seq(0, 7, length.out = 100))
+pred_df <- data.frame(dur = seq(0, 10, length.out = 100))
 pred <- predict(fit, pred_df, type = "link", se.fit = TRUE)
 pred_df$fit <- plogis(pred$fit)
 pred_df$lo  <- plogis(pred$fit - 1.96 * pred$se.fit)
 pred_df$hi  <- plogis(pred$fit + 1.96 * pred$se.fit)
 
-# 3. Plots ======
-# 3.0 Labels
-label <- data.frame(dur = 0:7)
-label$fit <- predict(fit, newdata = label, type = "response")
-label$lab <- scales::percent(label$fit, accuracy = 0.1)
+# 2.2 Extend to other treatment needs
+rxn6 <- pred_df %>%
+  mutate(rxn = "6m")
 
+rxn4 <- pred_df %>%
+  mutate(rxn = "4m") %>%
+  mutate(dur = dur - 2) %>%
+  filter(dur >= 0)
+
+rxn2 <- pred_df %>%
+  mutate(rxn = "2m") %>%
+  mutate(dur = dur - 4) %>%
+  filter(dur >= 0)
+
+pred_df <- bind_rows(rxn6, rxn4, rxn2)
+rm(rxn6, rxn4, rxn2)
+
+# 3. Plots ======
 # 3.1 Proportion with unfavourable outcomes by treatment duration
-png(here("plots", "fail.png"), width = 8, height = 6, units = "in", res = 500)
+png(here("plots", "unfouts.png"), width = 8, height = 6, units = "in", res = 500)
 ggplot() +
-  geom_point(data = df, aes(x = dur, y = fail), shape = 1, size = 4) +
-  geom_line(data = pred_df, aes(x = dur, y = fit), colour = "#DE0A26") +
-  geom_ribbon(data = pred_df, aes(x = dur, ymin = lo, ymax = hi), fill = "#DE0A26", alpha = 0.2) +
-  geom_text(data = label, aes(x = dur, label = lab), y = 0.9, fontface = "bold", size = 3.5) +
-  scale_y_continuous(labels = scales::percent_format(accuracy = 1), breaks = seq(0, 1, by = 0.1), expand = c(0.005, 0.005)) +
-  scale_x_continuous(breaks = seq(0, 7, by = 1), expand = c(0.03, 0.03)) +
-  coord_cartesian(xlim = c(0, 7), ylim = c(0, 1)) +
-  labs(x = "Treatment duration (months)", y = "Proportion with unfavourable outcomes") +
-  theme_linedraw() +
-  theme(text = element_text(family = "Open Sans"))
+  geom_point(data = df, aes(x = dur, y = fail, shape = type), size = 2) +
+  geom_line(data = filter(pred_df, rxn == "6m"), aes(x = dur, y = fit), colour = "#DE0A26") +
+  geom_ribbon(data = filter(pred_df, rxn == "6m"), aes(x = dur, ymin = lo, ymax = hi), fill = "#DE0A26", alpha = 0.2) +
+  scale_shape_manual(values = c(mort = 4, fail = 2), breaks = c("mort", "fail"), labels = c("Mortality", "Relapse")) +
+  scale_y_continuous(labels = scales::percent_format(accuracy = 1), breaks = seq(0, 1, 0.1), expand = expansion(mult = c(0.01, 0.01))) +
+  scale_x_continuous(breaks = seq(0, 7, 1), expand = expansion(mult = c(0.01, 0.01))) +
+  coord_cartesian(ylim = c(0, 0.85), xlim = c(0, 7)) +
+  labs(x = "Treatment duration (months)", y = "Proportion with unfavourable outcomes", shape = "Outcome") +
+  theme_light() +
+  theme(text = element_text(family = "Open Sans"), legend.position = "bottom")
+dev.off()
+
+# 3.2 Proportion with unfavourable outcomes by treatment duration and phenotype
+png(here("plots", "unfouts_type.png"), width = 8, height = 6, units = "in", res = 500)
+ggplot() +
+  geom_point(data = df, aes(x = dur, y = fail, shape = type), size = 2) +
+  geom_line(data = pred_df, aes(x = dur, y = fit, colour = rxn)) +
+  geom_ribbon(data = pred_df, aes(x = dur, ymin = lo, ymax = hi, fill = rxn), alpha = 0.2) +
+  scale_shape_manual(values = c(mort = 4, fail = 2), breaks = c("mort", "fail"), labels = c("Mortality", "Relapse")) +
+  scale_colour_manual(values = c("6m" = "#DE0A26", "4m" = "#F9A825", "2m" = "#1E88E5"),
+                      breaks = c("6m", "4m", "2m"), labels = c("6 months", "4 months", "2 months")) +
+  scale_fill_manual(values = c("6m" = "#DE0A26", "4m" = "#F9A825", "2m" = "#1E88E5"),
+                    breaks = c("6m", "4m", "2m"), labels = c("6 months", "4 months", "2 months")) +
+  scale_y_continuous(labels = scales::percent_format(accuracy = 1), breaks = seq(0, 1, 0.1), expand = expansion(mult = c(0.01, 0.01))) +
+  scale_x_continuous(breaks = seq(0, 7, 1), expand = expansion(mult = c(0.01, 0.01))) +
+  coord_cartesian(ylim = c(0, 0.85), xlim = c(0, 7)) +
+  labs(x = "Treatment duration (months)", y = "Proportion with unfavourable outcomes",
+       colour = "Treatment needs", fill = "Treatment needs", shape = "Outcome") +
+  theme_light() +
+  theme(text = element_text(family = "Open Sans"), legend.position = "bottom")
 dev.off()
 
 # 4. Tables ======
 # 4.1 Predicted probabilities of unfavourable outcomes by treatment duration
-tab <- data.frame(dur = 0:7) %>%
-  mutate(fail = predict(fit, newdata = ., type = "response")) %>%
+tab_rxn6 <- data.frame(dur = 0:10) %>%
+  mutate(val = predict(fit, newdata = ., type = "response")) %>%
   mutate(lo = predict(fit, newdata = ., type = "link") - 1.96 * predict(fit, newdata = ., type = "link", se.fit = TRUE)$se.fit) %>%
   mutate(hi = predict(fit, newdata = ., type = "link") + 1.96 * predict(fit, newdata = ., type = "link", se.fit = TRUE)$se.fit) %>%
-  mutate(lo = plogis(lo), hi = plogis(hi))
+  mutate(lo = plogis(lo), hi = plogis(hi)) %>%
+  mutate(rxn = "6m")
+
+tab_rxn4 <- tab_rxn6 %>%
+  mutate(dur = dur - 2) %>%
+  filter(dur >= 0) %>%
+  mutate(rxn = "4m")
+
+tab_rxn2 <- tab_rxn6 %>%
+  mutate(dur = dur - 4) %>%
+  filter(dur >= 0) %>%
+  mutate(rxn = "2m")
+
+tab <- bind_rows(tab_rxn6, tab_rxn4, tab_rxn2) %>%
+  select(dur, rxn, val, lo, hi) %>%
+  filter(dur %in% c(0, 2, 4, 6))
+rm(tab_rxn6, tab_rxn4, tab_rxn2)
