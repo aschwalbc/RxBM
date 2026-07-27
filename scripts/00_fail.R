@@ -122,7 +122,7 @@ tab_rxn2 <- tab_rxn6 %>%
   mutate(rxn = "rxn2m")
 
 tab <- bind_rows(tab_rxn6, tab_rxn4, tab_rxn2) %>%
-  select(dur, rxn, val, lo, hi) %>%
+  select(rxn, dur, val, lo, hi) %>%
   filter(dur %in% c(0, 2, 4, 6)) %>%
   mutate(dur = as.character(dur)) %>%
   mutate(dur = case_when(dur == "0" ~ "dur0m", dur == "2" ~ "dur2m",
