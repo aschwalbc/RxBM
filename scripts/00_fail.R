@@ -51,15 +51,15 @@ pred_df$hi  <- plogis(pred$fit + 1.96 * pred$se.fit)
 
 # 2.2 Extend to other treatment needs
 rxn6 <- pred_df %>%
-  mutate(rxn = "rxn6m")
+  mutate(rxn = "hard")
 
 rxn4 <- pred_df %>%
-  mutate(rxn = "rxn4m") %>%
+  mutate(rxn = "modt") %>%
   mutate(dur = dur - 2) %>%
   filter(dur >= 0)
 
 rxn2 <- pred_df %>%
-  mutate(rxn = "rxn2m") %>%
+  mutate(rxn = "easy") %>%
   mutate(dur = dur - 4) %>%
   filter(dur >= 0)
 
@@ -71,8 +71,8 @@ rm(rxn6, rxn4, rxn2, pred)
 png(here("plots", "unfouts.png"), width = 8, height = 6, units = "in", res = 500)
 ggplot() +
   geom_point(data = df, aes(x = dur, y = fail, shape = type), size = 2) +
-  geom_line(data = filter(pred_df, rxn == "rxn6m"), aes(x = dur, y = fit), colour = "#DE0A26") +
-  geom_ribbon(data = filter(pred_df, rxn == "rxn6m"), aes(x = dur, ymin = lo, ymax = hi), fill = "#DE0A26", alpha = 0.2) +
+  geom_line(data = filter(pred_df, rxn == "hard"), aes(x = dur, y = fit), colour = "#DE0A26") +
+  geom_ribbon(data = filter(pred_df, rxn == "hard"), aes(x = dur, ymin = lo, ymax = hi), fill = "#DE0A26", alpha = 0.2) +
   scale_shape_manual(values = c(mort = 4, fail = 2), breaks = c("mort", "fail"), labels = c("Mortality", "Relapse")) +
   scale_y_continuous(labels = scales::percent_format(accuracy = 1), breaks = seq(0, 1, 0.1), expand = expansion(mult = c(0.01, 0.01))) +
   scale_x_continuous(breaks = seq(0, 7, 1), expand = expansion(mult = c(0.01, 0.01))) +
@@ -89,10 +89,10 @@ ggplot() +
   geom_line(data = pred_df, aes(x = dur, y = fit, colour = rxn)) +
   geom_ribbon(data = pred_df, aes(x = dur, ymin = lo, ymax = hi, fill = rxn), alpha = 0.2) +
   scale_shape_manual(values = c(mort = 4, fail = 2), breaks = c("mort", "fail"), labels = c("Mortality", "Relapse")) +
-  scale_colour_manual(values = c("rxn6m" = "#DE0A26", "rxn4m" = "#F9A825", "rxn2m" = "#1E88E5"),
-                      breaks = c("rxn6m", "rxn4m", "rxn2m"), labels = c("6 months", "4 months", "2 months")) +
-  scale_fill_manual(values = c("rxn6m" = "#DE0A26", "rxn4m" = "#F9A825", "rxn2m" = "#1E88E5"),
-                    breaks = c("rxn6m", "rxn4m", "rxn2m"), labels = c("6 months", "4 months", "2 months")) +
+  scale_colour_manual(values = c("hard" = "#DE0A26", "modt" = "#F9A825", "easy" = "#1E88E5"),
+                      breaks = c("hard", "modt", "easy"), labels = c("6 months", "4 months", "2 months")) +
+  scale_fill_manual(values = c("hard" = "#DE0A26", "modt" = "#F9A825", "easy" = "#1E88E5"),
+                    breaks = c("hard", "modt", "easy"), labels = c("6 months", "4 months", "2 months")) +
   scale_y_continuous(labels = scales::percent_format(accuracy = 1), breaks = seq(0, 1, 0.1), expand = expansion(mult = c(0.01, 0.01))) +
   scale_x_continuous(breaks = seq(0, 7, 1), expand = expansion(mult = c(0.01, 0.01))) +
   coord_cartesian(ylim = c(0, 0.85), xlim = c(0, 7)) +
@@ -109,23 +109,21 @@ tab_rxn6 <- data.frame(dur = 0:10) %>%
   mutate(lo = predict(fit, newdata = ., type = "link") - 1.96 * predict(fit, newdata = ., type = "link", se.fit = TRUE)$se.fit) %>%
   mutate(hi = predict(fit, newdata = ., type = "link") + 1.96 * predict(fit, newdata = ., type = "link", se.fit = TRUE)$se.fit) %>%
   mutate(lo = plogis(lo), hi = plogis(hi)) %>%
-  mutate(rxn = "rxn6m")
+  mutate(rxn = "hard")
 
 tab_rxn4 <- tab_rxn6 %>%
   mutate(dur = dur - 2) %>%
   filter(dur >= 0) %>%
-  mutate(rxn = "rxn4m")
+  mutate(rxn = "modt")
 
 tab_rxn2 <- tab_rxn6 %>%
   mutate(dur = dur - 4) %>%
   filter(dur >= 0) %>%
-  mutate(rxn = "rxn2m")
+  mutate(rxn = "easy")
 
 tab <- bind_rows(tab_rxn6, tab_rxn4, tab_rxn2) %>%
   select(rxn, dur, val, lo, hi) %>%
   filter(dur %in% c(0, 2, 4, 6)) %>%
-  mutate(dur = as.character(dur)) %>%
-  mutate(dur = case_when(dur == "0" ~ "dur0m", dur == "2" ~ "dur2m",
-                         dur == "4" ~ "dur4m", dur == "6" ~ "dur6m"))
+  mutate(dur = as.character(paste0(dur, "m")))
 rm(tab_rxn6, tab_rxn4, tab_rxn2)
 export(tab, here("data", "fail", "fail.csv"))
