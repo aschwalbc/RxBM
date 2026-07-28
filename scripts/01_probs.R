@@ -40,7 +40,28 @@ prob <- tibble(from = character(), to = character()) %>%
   bind_rows(tibble(from = "bms", to = unique(fail$rxn))) %>%
   bind_rows(expand_grid(from = unique(fail$rxn), to = unique(fail$dur))) %>%
   bind_rows(expand_grid(rxn = unique(fail$rxn), dur = unique(fail$dur), to  = c("succ", "fail")) %>%
-              transmute(from = paste0(rxn, "_", dur), to))
+              transmute(from = paste0(rxn, "_", dur), to)) %>%
+  mutate(val = case_when(from == "root" & to == "bms" ~ 1.0,
+                         from == "bms" & to == "hard" ~ rxn[rxn$rxn == "hard", ]$val,
+                         from == "bms" & to == "modt" ~ rxn[rxn$rxn == "modt", ]$val,
+                         from == "bms" & to == "easy" ~ rxn[rxn$rxn == "easy", ]$val,
+                         from == "hard" & to == "2m" ~ (1 - sens) / 2,
+                         from == "hard" & to == "4m" ~ (1 - sens) / 2,
+                         from == "hard" & to == "6m" ~ sens,
+                         from == "modt" & to == "2m" ~ (1 - sens) / 2,
+                         from == "modt" & to == "4m" ~ sens,
+                         from == "modt" & to == "6m" ~ (1 - sens) / 2,
+                         from == "easy" & to == "2m" ~ sens,
+                         from == "easy" & to == "4m" ~ (1 - sens) / 2,
+                         from == "easy" & to == "6m" ~ (1 - sens) / 2,
+                         str_detect(from, "^(hard|modt|easy)_") & to %in% c("succ", "fail") ~ {
+                           from_rxn <- str_extract(from, "^[^_]+")
+                           from_dur <- str_remove(from, "^[^_]+_")
+                           from_key <- paste0(from_rxn, "_", from_dur)
+                           fail_key <- paste0(fail$rxn, "_", fail$dur)
+                           fail_val <- fail$val[match(from_key, fail_key)]
+                           if_else(to == "succ", 1 - fail_val, fail_val)
+                         }))
 
 # 1.2 Uncertainty draws
 runs <- 100
