@@ -18,9 +18,33 @@ options(digits = 3)
 rm(list = ls())
 
 # 1. Decision tree function ======
-tree <- function(prob, bm, sen) {
-  num <- 10000
+tree <- function(prob, num, bm, sen) {
+
+  if (missing(prob) || is.null(prob) || !is.data.frame(prob)) {
+    stop("No data frame provided")
+  }
+
+  if (!bm %in% c(0, 1)) {
+    stop("Invalid value for BM")
+  }
+
+  if (!sen %in% seq(50, 95, by = 5)) {
+    stop("Invalid value for BM sensitivity")
+  }
+
   cols <- grep("^run", names(prob))
+  match_rx <- c(hard = "6m", modt = "4m", easy = "2m")
+  sen_adj <- (sen - 50) / 100
+
+  if (bm == 1 && sen != 50) {
+    for (grp in names(match_rx)) {
+      id_match <- which(prob$from == grp & prob$to == match_rx[[grp]])
+      id_unmatch <- which(prob$from == grp & prob$to %in% setdiff(c("2m", "4m", "6m"), match_rx[[grp]]))
+
+      prob[id_match, cols] <- prob[id_match, cols] + sen_adj
+      prob[id_unmatch, cols] <- pmax(prob[id_unmatch, cols] - (sen_adj / 2), 0)
+    }
+  }
 
   for (i in seq_len(nrow(prob))) {
     if (prob$from[i] == "root") {
