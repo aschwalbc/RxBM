@@ -75,12 +75,12 @@ for (run in seq_len(runs)) {
   prob[prob$from == "hard" & prob$to == "6m", run_id] <- runif(1, min = sens, max = sens + unc)
   prob[prob$from == "hard" & prob$to == "4m", run_id] <- (1 - prob[prob$from == "hard" & prob$to == "6m", run_id]) / 2
   prob[prob$from == "hard" & prob$to == "2m", run_id] <- (1 - prob[prob$from == "hard" & prob$to == "6m", run_id]) / 2
-  prob[prob$from == "modt" & prob$to == "4m", run_id] <- runif(1, min = sens, max = sens + unc)
-  prob[prob$from == "modt" & prob$to == "6m", run_id] <- (1 - prob[prob$from == "modt" & prob$to == "4m", run_id]) / 2
-  prob[prob$from == "modt" & prob$to == "2m", run_id] <- (1 - prob[prob$from == "modt" & prob$to == "4m", run_id]) / 2
-  prob[prob$from == "easy" & prob$to == "2m", run_id] <- runif(1, min = sens, max = sens + unc)
-  prob[prob$from == "easy" & prob$to == "4m", run_id] <- (1 - prob[prob$from == "easy" & prob$to == "2m", run_id]) / 2
-  prob[prob$from == "easy" & prob$to == "6m", run_id] <- (1 - prob[prob$from == "easy" & prob$to == "2m", run_id]) / 2
+  prob[prob$from == "modt" & prob$to == "4m", run_id] <- prob[prob$from == "hard" & prob$to == "6m", run_id]
+  prob[prob$from == "modt" & prob$to == "6m", run_id] <- (1 - prob[prob$from == "hard" & prob$to == "6m", run_id]) / 2
+  prob[prob$from == "modt" & prob$to == "2m", run_id] <- (1 - prob[prob$from == "hard" & prob$to == "6m", run_id]) / 2
+  prob[prob$from == "easy" & prob$to == "2m", run_id] <- prob[prob$from == "hard" & prob$to == "6m", run_id]
+  prob[prob$from == "easy" & prob$to == "4m", run_id] <- (1 - prob[prob$from == "hard" & prob$to == "6m", run_id]) / 2
+  prob[prob$from == "easy" & prob$to == "6m", run_id] <- (1 - prob[prob$from == "hard" & prob$to == "6m", run_id]) / 2
   prob[prob$from == "hard_2m" & prob$to == "fail", run_id] <- runif(1, min = fail[fail$rxn == "hard" & fail$dur == "2m", ]$lo, max = fail[fail$rxn == "hard" & fail$dur == "2m", ]$hi)
   prob[prob$from == "hard_2m" & prob$to == "succ", run_id] <- 1 - prob[prob$from == "hard_2m" & prob$to == "fail", run_id]
   prob[prob$from == "hard_4m" & prob$to == "fail", run_id] <- runif(1, min = fail[fail$rxn == "hard" & fail$dur == "4m", ]$lo, max = fail[fail$rxn == "hard" & fail$dur == "4m", ]$hi)
