@@ -28,7 +28,7 @@ rxn <- tibble(rxn = c("hard", "modt", "easy"), val = c(0.2, 0.6, 0.2)) %>%
   mutate(lo = pmax(lo, 0), hi = pmin(hi, 1))
 
 # 1.0.2 Sensitivity of the test
-sens <- 0.8
+sens <- 0.5
 
 # 1.0.3 Failure probabilities
 fail <- import(here("data", "fail", "fail.csv")) %>%
