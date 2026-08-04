@@ -28,13 +28,15 @@ tree <- function(prob, num, bm, sen) {
     stop("Invalid value for BM")
   }
 
-  if (!sen %in% seq(50, 95, by = 5)) {
-    stop("Invalid value for BM sensitivity")
+  if (bm != 0) {
+    if (missing(sen) || !sen %in% seq(50, 95, by = 5)) {
+      stop("Invalid value for BM sensitivity")
+    }
   }
 
   cols <- grep("^run", names(prob))
   match_rx <- c(hard = "6m", modt = "4m", easy = "2m")
-  sen_adj <- (sen - 50) / 100
+  sen_adj <- if (bm == 0) 0 else (sen - 50) / 100
 
   if (bm == 1 && sen != 50) {
     for (grp in names(match_rx)) {
