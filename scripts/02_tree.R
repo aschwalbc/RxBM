@@ -24,7 +24,7 @@ tree <- function(prob, num, bm, sen) {
     stop("No data frame provided")
   }
 
-  if (!bm %in% c(0, 1)) {
+  if (!bm %in% c(0, 1, 2, 3)) {
     stop("Invalid value for BM")
   }
 
@@ -35,16 +35,73 @@ tree <- function(prob, num, bm, sen) {
   }
 
   cols <- grep("^run", names(prob))
-  match_rx <- c(hard = "6m", modt = "4m", easy = "2m")
+
+  match_rx <- if (bm == 1) {
+    c(hard = "6m", modt = "4m", easy = "2m")
+  } else if (bm == 2) {
+    c(hard = "6m", modt = "4m", easy = "4m")
+  } else if (bm == 3) {
+    c(hard = "6m", modt = "6m", easy = "2m")
+  }
+
+  strat_rx <- if (bm == 1) {
+    c("2m", "4m", "6m")
+  } else if (bm == 2) {
+    c("4m", "6m")
+  } else if (bm == 3) {
+    c("2m", "6m")
+  }
+
+  base_rx <- c(hard = "6m", modt = "4m", easy = "2m")
+
   sen_adj <- if (bm == 0) 0 else (sen - 50) / 100
+
+  if (bm != 0) {
+    for (grp in names(match_rx)) {
+      id_unmatch <- which(prob$from == grp & prob$to %in% setdiff(strat_rx, match_rx[[grp]]))
+      id_notstrat <- which(prob$from == grp & prob$to %in% setdiff(c("2m", "4m", "6m"), strat_rx))
+
+      if (length(id_unmatch) > 0) {
+        target_id <- which(prob$from == grp & prob$to == match_rx[[grp]])
+        source_id <- which(prob$from == grp & prob$to == base_rx[[grp]])
+        if (length(target_id) > 0 && length(source_id) > 0) {
+          for (col in cols) {
+            matched_val <- prob[[col]][source_id]
+            prob[[col]][target_id] <- matched_val
+            prob[[col]][id_unmatch] <- pmax(1 - matched_val, 0)
+          }
+        }
+      }
+
+      if (length(id_notstrat) > 0) {
+        prob[id_notstrat, cols] <- 0
+      }
+    }
+  }
 
   if (bm == 1 && sen != 50) {
     for (grp in names(match_rx)) {
       id_match <- which(prob$from == grp & prob$to == match_rx[[grp]])
-      id_unmatch <- which(prob$from == grp & prob$to %in% setdiff(c("2m", "4m", "6m"), match_rx[[grp]]))
+      id_unmatch <- which(prob$from == grp & prob$to %in% setdiff(strat_rx, match_rx[[grp]]))
 
-      prob[id_match, cols] <- prob[id_match, cols] + sen_adj
-      prob[id_unmatch, cols] <- pmax(prob[id_unmatch, cols] - (sen_adj / 2), 0)
+      if (length(id_match) > 0) {
+        prob[id_match, cols] <- prob[id_match, cols] + sen_adj
+      }
+      if (length(id_unmatch) > 0) {
+        prob[id_unmatch, cols] <- pmax(prob[id_unmatch, cols] - (sen_adj / 2), 0)
+      }
+    }
+  } else if (bm %in% c(2, 3) && sen != 50) {
+    for (grp in names(match_rx)) {
+      id_match <- which(prob$from == grp & prob$to == match_rx[[grp]])
+      id_unmatch <- which(prob$from == grp & prob$to %in% setdiff(strat_rx, match_rx[[grp]]))
+
+      if (length(id_match) > 0) {
+        prob[id_match, cols] <- prob[id_match, cols] + sen_adj
+      }
+      if (length(id_unmatch) > 0) {
+        prob[id_unmatch, cols] <- pmax(prob[id_unmatch, cols] - sen_adj, 0)
+      }
     }
   }
 
