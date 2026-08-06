@@ -10,6 +10,7 @@ suppressPackageStartupMessages({
   library(here)
   library(rio)
   library(tidyverse)
+  library(progress)
 })
 
 # Settings
@@ -25,32 +26,43 @@ bm_labs <- c("0" = "NoBM.6", "1" = "BM.246", "2" = "BM..46", "3" = "BM.2.6")
 # 1. Run scenarios ======
 fail <- tibble()
 
-for (bm_id in c(0, 1, 2, 3)) {
-  if (bm_id == 0) {
-    tmp <- tree(prob = probs, num = 1000, bm = bm_id) %>%
-      filter(to == "fail") %>%
-      summarise(across(starts_with("run"), sum)) %>%
-      pivot_longer(cols = starts_with("run"), names_to = "run", values_to = "fail") %>%
-      mutate(sc = "nobm", bm = bm_labs[as.character(bm_id)], sen = 50, run = as.numeric(str_remove(run, "run"))) %>%
-      select(sc, bm, sen, run, fail)
+bm_ids <- c(0, 1, 2, 3)
+dist_ids <- seq(5, 75, by = 10)
+sen_ids <- seq(50, 95, by = 5)
 
-    fail <- bind_rows(fail, tmp)
-  } else {
-    for (sen_id in seq(50, 95, 5)) {
-      tmp <- tree(prob = probs, num = 1000, bm = bm_id, sen = sen_id) %>%
+pb_total <- length(dist_ids) * sum(ifelse(bm_ids == 0, 1, length(sen_ids)))
+pb <- progress_bar$new(total = pb_total)
+
+for (bm_id in bm_ids) {
+  for (dist_id in dist_ids) {
+    if (bm_id == 0) {
+      pb$tick()
+      tmp <- tree(prob = probs, num = 1000, bm = bm_id, dist = dist_id) %>%
         filter(to == "fail") %>%
         summarise(across(starts_with("run"), sum)) %>%
         pivot_longer(cols = starts_with("run"), names_to = "run", values_to = "fail") %>%
-        mutate(sc = "bm", bm = bm_labs[as.character(bm_id)], sen = sen_id, run = as.numeric(str_remove(run, "run"))) %>%
-        select(sc, bm, sen, run, fail)
+        mutate(sc = "nobm", bm = bm_labs[as.character(bm_id)], sen = 50, dist = dist_id, run = as.numeric(str_remove(run, "run"))) %>%
+        select(sc, bm, sen, dist, run, fail)
 
       fail <- bind_rows(fail, tmp)
+    } else {
+      for (sen_id in sen_ids) {
+        pb$tick()
+        tmp <- tree(prob = probs, num = 1000, bm = bm_id, sen = sen_id, dist = dist_id) %>%
+          filter(to == "fail") %>%
+          summarise(across(starts_with("run"), sum)) %>%
+          pivot_longer(cols = starts_with("run"), names_to = "run", values_to = "fail") %>%
+          mutate(sc = "bm", bm = bm_labs[as.character(bm_id)], sen = sen_id, dist = dist_id, run = as.numeric(str_remove(run, "run"))) %>%
+          select(sc, bm, sen, dist, run, fail)
+
+        fail <- bind_rows(fail, tmp)
+      }
     }
   }
 }
 
 res <- fail %>%
-  group_by(sc, bm, sen) %>%
+  group_by(sc, bm, sen, dist) %>%
   summarise(val = median(fail), lo = quantile(fail, 0.025), hi = quantile(fail, 0.975))
 rm(list = setdiff(ls(), "res"))
 
