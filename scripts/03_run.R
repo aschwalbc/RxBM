@@ -30,8 +30,7 @@ bm_ids <- c(0, 1, 2, 3)
 dist_ids <- seq(5, 75, by = 10)
 sen_ids <- seq(50, 95, by = 5)
 
-pb_total <- length(dist_ids) * sum(ifelse(bm_ids == 0, 1, length(sen_ids)))
-pb <- progress_bar$new(total = pb_total)
+pb <- progress_bar$new(total = length(dist_ids) * sum(ifelse(bm_ids == 0, 1, length(sen_ids))))
 
 for (bm_id in bm_ids) {
   for (dist_id in dist_ids) {
