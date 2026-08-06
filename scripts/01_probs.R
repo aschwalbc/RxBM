@@ -15,7 +15,7 @@ suppressPackageStartupMessages({
 # Settings
 options(scipen = 999)
 options(digits = 3)
-set.seed(20260728)
+set.seed(20260806)
 rm(list = ls())
 
 # 1. Probabilities ======
@@ -23,7 +23,7 @@ rm(list = ls())
 # 1.0.1 Treatment need distribution
 unc <- 0.05
 
-rxn <- tibble(rxn = c("hard", "modt", "easy"), val = c(0.2, 0.6, 0.2)) %>%
+rxn <- tibble(rxn = c("hard", "modt", "easy"), val = c(0.20, 0.75, 0.05)) %>%
   mutate(lo = val - unc, hi = val + unc) %>%
   mutate(lo = pmax(lo, 0), hi = pmin(hi, 1))
 
@@ -70,8 +70,8 @@ for (run in seq_len(runs)) {
   run_id <- paste0("run", sprintf("%03d", run))
   prob[prob$from == "root" & prob$to == "bms", run_id] <- 1
   prob[prob$from == "bms" & prob$to == "hard", run_id] <- runif(1, min = rxn[rxn$rxn == "hard", ]$lo, max = rxn[rxn$rxn == "hard", ]$hi)
-  prob[prob$from == "bms" & prob$to == "modt", run_id] <- runif(1, min = rxn[rxn$rxn == "modt", ]$lo, max = rxn[rxn$rxn == "modt", ]$hi)
-  prob[prob$from == "bms" & prob$to == "easy", run_id] <- 1 - prob[prob$from == "bms" & prob$to == "hard", run_id] - prob[prob$from == "bms" & prob$to == "modt", run_id]
+  prob[prob$from == "bms" & prob$to == "easy", run_id] <- runif(1, min = rxn[rxn$rxn == "easy", ]$lo, max = rxn[rxn$rxn == "easy", ]$hi)
+  prob[prob$from == "bms" & prob$to == "modt", run_id] <- 1 - prob[prob$from == "bms" & prob$to == "hard", run_id] - prob[prob$from == "bms" & prob$to == "easy", run_id]
   prob[prob$from == "hard" & prob$to == "6m", run_id] <- runif(1, min = sens, max = sens + unc)
   prob[prob$from == "hard" & prob$to == "4m", run_id] <- (1 - prob[prob$from == "hard" & prob$to == "6m", run_id]) / 2
   prob[prob$from == "hard" & prob$to == "2m", run_id] <- (1 - prob[prob$from == "hard" & prob$to == "6m", run_id]) / 2
