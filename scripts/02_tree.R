@@ -18,21 +18,29 @@ options(digits = 3)
 rm(list = ls())
 
 # 1. Decision tree function ======
-tree <- function(prob, num, bm, sen) {
+tree <- function(prob, num, bm, sen, dist = NULL) {
 
   if (missing(prob) || is.null(prob) || !is.data.frame(prob)) {
     stop("No data frame provided")
   }
 
   if (!bm %in% c(0, 1, 2, 3)) {
-    stop("Invalid value for BM")
+    stop("Invalid value for BM: must be 0 (NoBM), 1 (BM.246), 2 (BM.2.6), or 3 (BM..46)")
   }
 
   if (bm != 0) {
     if (missing(sen) || !sen %in% seq(50, 95, by = 5)) {
-      stop("Invalid value for BM sensitivity")
+      stop("Invalid value for BM sensitivity: must be between 50% and 95% (in 5% increments)")
     }
   }
+
+  if (!is.null(dist)) {
+    if (missing(dist) || !dist %in% seq(5, 75, by = 10)) {
+      stop("Invalid value for distribution of 'easy' phenotype: must be between 5% and 75% (in 10% increments)")
+    }
+  }
+
+  dist_adj <- if (is.null(dist)) NULL else (dist - 5) / 100
 
   cols <- grep("^run", names(prob))
 
@@ -53,6 +61,14 @@ tree <- function(prob, num, bm, sen) {
   }
 
   base_rx <- c(hard = "6m", modt = "4m", easy = "2m")
+
+  if (!is.null(dist_adj)) {
+    id_modt <- which(prob$from == "bms" & prob$to == "modt")
+    id_easy <- which(prob$from == "bms" & prob$to == "easy")
+
+    prob[id_easy, cols] <- prob[id_easy, cols] + dist_adj
+    prob[id_modt, cols] <- prob[id_modt, cols] - dist_adj
+  }
 
   sen_adj <- if (bm == 0) 0 else (sen - 50) / 100
 
