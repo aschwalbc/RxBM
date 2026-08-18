@@ -15,10 +15,11 @@ suppressPackageStartupMessages({
 # Settings
 options(scipen = 999)
 options(digits = 3)
+set.seed(19640610)
 rm(list = ls())
 
 # 1. Data ======
-df <- import(here("data", "fail", "shortrx.csv")) %>%
+df <- import(here("data", "rlps_bmrc.csv")) %>%
   filter(dur < 7) %>%
   filter(str_detect(as.character(reg), "^[^/]*R[^/]*(/[^/]*R[^/]*)*$")) %>% # Rifampicin-containing regimens throughout
   filter(str_detect(as.character(reg), "Z")) %>% # Pyrazinamide-containing regimens anywhere
@@ -51,6 +52,7 @@ ggplot() +
   theme_light() +
   theme(text = element_text(family = "Open Sans"), legend.position = "bottom")
 dev.off()
+rm(df, fit_df)
 
 # 3. Individual curves =====
 # 3.1 Function to calibrate relapse probabilities per treatment-need group
@@ -60,6 +62,7 @@ source(here("scripts", "func", "00_rxneeds.R"))
 prop_htt <- 0.23 # Chang et al. 2024
 prop_mtt <- 0.53 # Chang et al. 2024
 groups <- rxneeds(fit, prop_htt, prop_mtt)
+rm(prop_htt, prop_mtt)
 
 png(here("plots", "01_rlps_groups.png"), width = 8, height = 6, units = "in", res = 500)
 ggplot() +
@@ -74,3 +77,29 @@ ggplot() +
   theme_light() +
   theme(text = element_text(family = "Open Sans"), legend.position = "bottom")
 dev.off()
+rm(groups)
+
+# 4. Treatment-need distribution =======
+# 4.1 Random draws of treatment-need distribution
+runs <- 100
+uids <- replicate(runs, paste0(sample(LETTERS, 12, replace = TRUE), collapse = ""))
+
+dist_base <- tibble(uid = uids, prop_htt = runif(runs, min = 0.15, max = 0.25), prop_mtt = runif(runs, min = 0.05, max = 0.15))
+
+dist <- dist_base %>%
+  crossing(dist_mtt = seq(0, 0.60, by = 0.10)) %>%
+  mutate(prop_mtt = prop_mtt + dist_mtt) %>%
+  mutate(dist_mtt = paste0(dist_mtt + 0.05, "-", dist_mtt + 0.15)) %>%
+  select(uid, dist_mtt, prop_htt, prop_mtt) %>%
+  arrange(dist_mtt)
+export(dist, here("data", "runs_dist.Rdata"))
+rm(dist_base, uids, runs)
+
+# 4.2 Relapse probabilities by treatment duration and treatment-need distribution
+rlps <- dist %>%
+  pmap_dfr(function(uid, dist_mtt, prop_htt, prop_mtt) {
+    rxneeds(fit, prop_htt, prop_mtt)$outcomes %>%
+      mutate(uid = uid, dist_mtt = dist_mtt, prop_htt = prop_htt, prop_mtt = prop_mtt)
+  }) %>%
+  select(uid, dist_mtt, prop_htt, prop_mtt, everything())
+export(rlps, here("data", "runs_rlps.Rdata"))
