@@ -18,27 +18,12 @@ options(digits = 3)
 rm(list = ls())
 
 # 1. Data ======
-# 1.1 Import data
-shortrx <- import(here("data", "fail", "shortrx.csv"))
-survrx <- import(here("data", "fail", "survrx.csv"))
-
-# 1.2 Short treatment data
-short_df <- shortrx %>%
+df <- import(here("data", "fail", "shortrx.csv")) %>%
   filter(dur < 8) %>%
   filter(str_detect(as.character(reg), "^[^/]*R[^/]*(/[^/]*R[^/]*)*$")) %>% # Rifampicin-containing regimens throughout
+  filter(str_detect(as.character(reg), "Z")) %>% # Pyrazinamide-containing regimens anywhere
   mutate(type = "fail") %>%
   select(dur, pop, fail = rlps_pct, type)
-
-# 1.3 Survival data
-surv_df <- survrx %>%
-  filter(dx == "all") %>%
-  mutate(dur = 0) %>%
-  mutate(type = "mort") %>%
-  select(dur, pop, fail, type)
-
-# 1.4 Combine data
-df <- bind_rows(short_df, surv_df)
-rm(list = setdiff(ls(), "df"))
 
 # 2. Fit ======
 # 2.1 Generalised linear model with quasibinomial family
@@ -77,9 +62,9 @@ ggplot() +
   scale_y_continuous(labels = scales::percent_format(accuracy = 1), breaks = seq(0, 1, 0.1), expand = expansion(mult = c(0.01, 0.01))) +
   scale_x_continuous(breaks = seq(0, 7, 1), expand = expansion(mult = c(0.01, 0.01))) +
   coord_cartesian(ylim = c(0, 0.85), xlim = c(0, 7)) +
-  labs(x = "Treatment duration (months)", y = "Proportion with unfavourable outcomes", shape = "Outcome") +
+  labs(x = "Treatment duration (months)", y = "Proportion experiencing relapse") +
   theme_light() +
-  theme(text = element_text(family = "Open Sans"), legend.position = "bottom")
+  theme(text = element_text(family = "Open Sans"), legend.position = "none")
 dev.off()
 
 # 3.2 Proportion with unfavourable outcomes by treatment duration and phenotype
@@ -96,10 +81,10 @@ ggplot() +
   scale_y_continuous(labels = scales::percent_format(accuracy = 1), breaks = seq(0, 1, 0.1), expand = expansion(mult = c(0.01, 0.01))) +
   scale_x_continuous(breaks = seq(0, 7, 1), expand = expansion(mult = c(0.01, 0.01))) +
   coord_cartesian(ylim = c(0, 0.85), xlim = c(0, 7)) +
-  labs(x = "Treatment duration (months)", y = "Proportion with unfavourable outcomes",
+  labs(x = "Treatment duration (months)", y = "Proportion experiencing relapse",
        colour = "Treatment needs", fill = "Treatment needs", shape = "Outcome") +
   theme_light() +
-  theme(text = element_text(family = "Open Sans"), legend.position = "bottom")
+  theme(text = element_text(family = "Open Sans"), legend.position = "none")
 dev.off()
 
 # 4. Tables ======
