@@ -45,7 +45,10 @@ rxneeds <- function(fit, prop_htt, prop_mtt) {
   # Relapse probabilities for each treatment duration and group at 2, 4, and 6 months
   outcomes <- expand_grid(dur = c(2, 4, 6), group = names(needs)) %>%
     mutate(weight = weights[group], eta = vapply(dur, solver, numeric(1)), rlps = plogis(eta + offset[group])) %>%
-    select(dur, group, rlps)
+    mutate(outs = paste0(group, "_rx", dur)) %>%
+    select(outs, rlps) %>%
+    pivot_wider(names_from = outs, values_from = rlps) %>%
+    select(htt_rx6, htt_rx4, htt_rx2, mtt_rx6, mtt_rx4, mtt_rx2, ett_rx6, ett_rx4, ett_rx2)
 
   list(weights = weights, curves = curves, outcomes = outcomes)
 }
