@@ -103,3 +103,32 @@ rlps <- dist %>%
   }) %>%
   select(uid, dist_mtt, prop_htt, prop_mtt, everything())
 export(rlps, here("data", "runs_rlps.Rdata"))
+
+# 4.3 Exploratory curves per MTT distribution bracket
+df <- dist %>%
+  pmap_dfr(function(uid, dist_mtt, prop_htt, prop_mtt) {
+    rxneeds(fit, prop_htt, prop_mtt)$curves %>%
+      mutate(uid = uid, dist_mtt = dist_mtt, prop_htt = prop_htt, prop_mtt = prop_mtt)
+  })  %>%
+  mutate(mtt_min = as.numeric(sub("-.*", "", dist_mtt)), mtt_max = as.numeric(sub(".*-", "", dist_mtt)),
+         label = paste0("HTT = 15-25%; MTT = ", sprintf("%02d-%02d%%", round(100 * mtt_min), round(100 * mtt_max)),
+                        "; ETT = ", sprintf("%02d-%02d%%", round(100 * (1 - 0.25 - mtt_max)), round(100 * (1 - 0.15 - mtt_min))))) %>%
+  group_by(label, dur, group) %>%
+  summarise(val = median(fit), lo = quantile(fit, 0.025), hi = quantile(fit, 0.975), .groups = "drop")
+
+png(here("plots", "01_rlps_dists.png"), width = 9, height = 6, units = "in", res = 500)
+ggplot() +
+  facet_wrap(~ label) +
+  geom_line(data = df, aes(x = dur, y = val, colour = group), linewidth = 0.8) +
+  geom_ribbon(data = df, aes(x = dur, y = val, ymin = lo, ymax = hi, fill = group), alpha = 0.2) +
+  scale_colour_manual(breaks = c("htt", "mtt", "ett"), values = c(htt = "#6A040F", mtt = "#DC2F02", ett = "#FAA307"),
+                      labels = c(htt = "Harder-to-treat", mtt = "Moderately-harder-to-treat", ett = "Easier-to-treat")) +
+  scale_fill_manual(breaks = c("htt", "mtt", "ett"), values = c(htt = "#6A040F", mtt = "#DC2F02", ett = "#FAA307"),
+                    labels = c(htt = "Harder-to-treat", mtt = "Moderately-harder-to-treat", ett = "Easier-to-treat")) +
+  scale_y_continuous(labels = scales::percent_format(accuracy = 1), breaks = seq(0, 1, 0.2), limits = c(0, 1)) +
+  scale_x_continuous(breaks = seq(0, 6, 2)) +
+  labs(x = "Treatment duration (months)", y = "Relapse (%)", colour = "Treatment-need group", fill = "Treatment-need group",
+       subtitle = "Relapse probabilities by MTT distribution") +
+  theme_light() +
+  theme(text = element_text(family = "Open Sans"), legend.position = "bottom")
+dev.off()
