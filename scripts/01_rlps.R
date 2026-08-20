@@ -42,8 +42,8 @@ ggplot() +
   geom_line(data = fit_df, aes(x = dur, y = fit, colour = group), linewidth = 0.8) +
   geom_ribbon(data = fit_df, aes(x = dur, ymin = lo, ymax = hi, fill = group), alpha = 0.2) +
   geom_point(data = df, aes(x = dur, y = rlps), shape = 2, size = 2) +
-  scale_colour_manual(breaks = c("all"), values = c(all = "#006d77"), labels = c(all = "Overall")) +
-  scale_fill_manual(breaks = c("all"), values = c(all = "#006d77"), labels = c(all = "Overall")) +
+  scale_colour_manual(breaks = c("all"), values = c(all = "#006D77"), labels = c(all = "Overall")) +
+  scale_fill_manual(breaks = c("all"), values = c(all = "#006D77"), labels = c(all = "Overall")) +
   scale_y_continuous(labels = scales::percent_format(accuracy = 1), breaks = seq(0, 1, 0.1), expand = expansion(mult = c(0.01, 0.01))) +
   scale_x_continuous(breaks = seq(0, 6, 1), expand = expansion(mult = c(0.01, 0.01))) +
   coord_cartesian(ylim = c(0, 1), xlim = c(0, 6)) +
@@ -125,8 +125,8 @@ ggplot() +
                       labels = c(htt = "Harder-to-treat", mtt = "Moderately-harder-to-treat", ett = "Easier-to-treat")) +
   scale_fill_manual(breaks = c("htt", "mtt", "ett"), values = c(htt = "#6A040F", mtt = "#DC2F02", ett = "#FAA307"),
                     labels = c(htt = "Harder-to-treat", mtt = "Moderately-harder-to-treat", ett = "Easier-to-treat")) +
-  scale_y_continuous(labels = scales::percent_format(accuracy = 1), breaks = seq(0, 1, 0.2), limits = c(0, 1)) +
-  scale_x_continuous(breaks = seq(0, 6, 2)) +
+  scale_y_continuous(labels = scales::percent_format(accuracy = 1), breaks = seq(0, 1, 0.2), limits = c(0, 1), expand = expansion(mult = c(0.01, 0.01))) +
+  scale_x_continuous(breaks = seq(0, 6, 2), expand = expansion(mult = c(0.01, 0.01))) +
   labs(x = "Treatment duration (months)", y = "Relapse (%)", colour = "Treatment-need group", fill = "Treatment-need group",
        subtitle = "Relapse probabilities by MTT distribution") +
   theme_light() +
