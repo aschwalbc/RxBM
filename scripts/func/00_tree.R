@@ -54,7 +54,7 @@ tree <- function(bm, num, prop_htt, prop_mtt, prop_ett, sens, rxcomp, rxouts) {
     prop_mtt <- 1 - prop_htt - prop_ett
   }
 
-  if ((prop_htt + prop_mtt + prop_ett) != 1) {
+  if (abs((prop_htt + prop_mtt + prop_ett) - 1) > 1e-9) {
     stop("Distribution values must add up to 1.")
   }
 
