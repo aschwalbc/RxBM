@@ -58,7 +58,7 @@ tree <- function(bm, num, prop_htt, prop_mtt, prop_ett, sens, rxcomp, rxouts) {
     stop("Distribution values must add up to 1.")
   }
 
-  if (is.null(sens) || !is.numeric(sens) || sens <= 0 || sens >= 1) {
+  if (is.null(sens) || !is.numeric(sens) || sens <= 0 || sens > 1) {
     stop("Invalid value for sens: must be between 0 and 1.")
   }
 
@@ -66,7 +66,7 @@ tree <- function(bm, num, prop_htt, prop_mtt, prop_ett, sens, rxcomp, rxouts) {
 
   if (is.null(rxcomp)) {
     rxcomp <- rxcomp_base
-  } else if (!is.numeric(rxcomp) || rxcomp <= 0 || rxcomp >= 1) {
+  } else if (!is.numeric(rxcomp) || rxcomp <= 0 || rxcomp > 1) {
     stop("Invalid value for rxcomp: must be between 0 and 1.")
   } else if (rxcomp < rxcomp_base) {
     warning(paste0("Provided rxcomp should be above ", rxcomp_base, "."))
