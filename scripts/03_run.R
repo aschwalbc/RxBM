@@ -123,19 +123,32 @@ tornado <- tornado %>%
   select(-NoBM.6) %>%
   pivot_wider(names_from = level, values_from = val) %>%
   left_join(base, by = "bm") %>%
+  mutate(low = low - base, high = high - base) %>%
   mutate(swing = abs(high - low)) %>%
   group_by(bm) %>%
   mutate(param = fct_reorder(param, swing)) %>%
-  ungroup()
+  ungroup() %>%
+  pivot_longer(cols = c(low, high), names_to = "level", values_to = "val") %>%
+  mutate(level = factor(level, levels = c("low", "high"), labels = c("Low value", "High value")))
 
 # 2.5 Tornado plot
-png(here("plots", "03_tornado.png"), width = 9, height = 6, units = "in", res = 500)
-ggplot(tornado) +
-  facet_wrap(~ bm) +
-  geom_segment(aes(x = param, xend = param, y = low, yend = high), linewidth = 6, colour = "#006D77") +
-  geom_hline(aes(yintercept = base), linetype = "dashed", colour = "#333333") +
+param_names <- c(sens = "BM sensitivity", rxcomp = "Treatment completion", prop_mtt = "MTT distribution")
+param_labels <- imap_chr(tornado_range, function(rng, param) {
+  sprintf("%s\n(%s - %s)", param_names[[param]], scales::percent(rng[["low"]]), scales::percent(rng[["high"]]))
+})
+
+png(here("plots", "03_tornado.png"), width = 9, height = 5, units = "in", res = 500)
+ggplot() +
+  facet_wrap(~bm) +
+  geom_segment(data = tornado, aes(x = param, xend = param, y = 0, yend = val, colour = level), linewidth = 16) +
+  geom_hline(yintercept = 0, linetype = "dashed", colour = "#333333") +
   coord_flip() +
-  labs(x = NULL, y = "Difference in failed or untreated vs NoBM.6 (prop)", subtitle = "One-way sensitivity analysis (tornado)") +
+  scale_colour_manual(values = c(`Low value` = "#83C5BE", `High value` = "#E29578"), name = NULL) +
+  scale_x_discrete(labels = param_labels) +
+  scale_y_continuous(labels = scales::percent, breaks = scales::breaks_width(0.02)) +
+  guides(colour = guide_legend(override.aes = list(linewidth = 8))) +
+  labs(x = NULL, y = "Change in treatment failure (relapse or non-completion) against counterfactual",
+       subtitle = "One-way sensitivity analysis") +
   theme_light() +
-  theme(text = element_text(family = "Open Sans"))
+  theme(text = element_text(family = "Open Sans"), legend.position = "bottom")
 dev.off()
