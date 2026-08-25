@@ -62,6 +62,7 @@ source(here("scripts", "func", "00_rxneeds.R"))
 prop_htt <- 0.23 # Chang et al. 2024
 prop_mtt <- 0.53 # Chang et al. 2024
 groups <- rxneeds(fit, prop_htt, prop_mtt)
+export(groups$outcomes, here("data", "runs_rlps_base.Rdata"))
 rm(prop_htt, prop_mtt)
 
 png(here("plots", "01_rlps_groups.png"), width = 8, height = 6, units = "in", res = 500)
