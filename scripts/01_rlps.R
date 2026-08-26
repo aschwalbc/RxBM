@@ -74,7 +74,8 @@ ggplot() +
   scale_x_continuous(breaks = seq(0, 6, 1), expand = expansion(mult = c(0.01, 0.01))) +
   coord_cartesian(ylim = c(0, 1), xlim = c(0, 6)) +
   labs(x = "Treatment duration (months)", y = "Relapse (%)", colour = "Treatment-need group",
-       subtitle = paste0("Treatment-need group distribution: HTT = ", scales::percent(groups$weights["htt"]), "; MTT = ", scales::percent(groups$weights["mtt"]), "; ETT = ", scales::percent(groups$weights["ett"]))) +
+       subtitle = paste0("Treatment-need group distribution: HTT = ", scales::percent(groups$weights["htt"]),
+                         "; MTT = ", scales::percent(groups$weights["mtt"]), "; ETT = ", scales::percent(groups$weights["ett"]))) +
   theme_light() +
   theme(text = element_text(family = "Open Sans"), legend.position = "bottom")
 dev.off()
@@ -119,9 +120,9 @@ df <- dist %>%
 
 png(here("plots", "01_rlps_dists.png"), width = 9, height = 6, units = "in", res = 500)
 ggplot() +
-  facet_wrap(~ label) +
+  facet_wrap(~label) +
   geom_line(data = df, aes(x = dur, y = val, colour = group), linewidth = 0.8) +
-  geom_ribbon(data = df, aes(x = dur, y = val, ymin = lo, ymax = hi, fill = group), alpha = 0.2) +
+  geom_ribbon(data = df, aes(x = dur, ymin = lo, ymax = hi, fill = group), alpha = 0.2) +
   scale_colour_manual(breaks = c("htt", "mtt", "ett"), values = c(htt = "#6A040F", mtt = "#DC2F02", ett = "#FAA307"),
                       labels = c(htt = "Harder-to-treat", mtt = "Moderately-harder-to-treat", ett = "Easier-to-treat")) +
   scale_fill_manual(breaks = c("htt", "mtt", "ett"), values = c(htt = "#6A040F", mtt = "#DC2F02", ett = "#FAA307"),
