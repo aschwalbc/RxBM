@@ -98,7 +98,7 @@ daly_ae <- tibble(val = 0.114, lo = 0.011, hi = 0.324) %>% # Adverse events
   relocate(type, dur)
 
 # 3.1.3 Serious adverse events
-daly_sae <- tibble(val = 0.35, lo = 0.25, hi = 0.50) %>% # Adverse events
+daly_sae <- tibble(val = 0.35, lo = 0.25, hi = 0.50) %>% # Serious adverse events
   crossing(select(rsk_adj, dur, adj = val)) %>%
   mutate(across(c(val, lo, hi), ~ .x * adj), .keep = "unused") %>%
   mutate(type = "sae") %>%
