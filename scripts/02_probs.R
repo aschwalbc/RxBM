@@ -20,7 +20,7 @@ rm(list = ls())
 
 # 1. BM sensitivity ======
 # 1.1 Random draws of BM sensitivity
-uids <- unique(import(here("data", "runs_rlps.Rdata"))$uid)
+uids <- unique(import(here("data", "runs_rlps.Rdata"), trust = TRUE)$uid)
 
 sens_base <- tibble(uid = uids)  %>%
   mutate(sens = runif(n(), min = 0.50, max = 0.55))
@@ -45,10 +45,11 @@ ggplot() +
   theme_light() +
   theme(text = element_text(family = "Open Sans"))
 dev.off()
+rm(sens)
 
 # 2. Treatment completion ======
 # 2.1 Random draws of treatment completion
-uids <- unique(import(here("data", "runs_rlps.Rdata"))$uid)
+uids <- unique(import(here("data", "runs_rlps.Rdata"), trust = TRUE)$uid)
 
 rxcomp_base <- tibble(uid = uids)  %>%
   mutate(rxcomp = runif(n(), min = 0.80, max = 0.85))
@@ -73,3 +74,94 @@ ggplot() +
   theme_light() +
   theme(text = element_text(family = "Open Sans"))
 dev.off()
+rm(rxcomp)
+
+# 3. DALYs ======
+# 3.1 Treatment DALYs
+# 3.1.1 Receiving TB medication
+yr_adj <- tibble(dur = c("6m", "4m", "2m"), val = c(6 / 12, 4 / 12, 2 / 12)) # Duration adjustment
+
+daly_tbmed <- tibble(val = 0.049, lo = 0.031, hi = 0.072) %>% # Receiving TB medication
+  crossing(select(yr_adj, dur, adj = val)) %>%
+  mutate(across(c(val, lo, hi), ~ .x * adj), .keep = "unused") %>%
+  mutate(type = "tbmed") %>%
+  relocate(type, dur)
+rm(yr_adj)
+
+# 3.1.2 Adverse events
+rsk_adj <- tibble(dur = c("6m", "4m", "2m"), val = c(0.14, 0.14 * (2 / 3), 0.14 * (1 / 3))) # Risk adjustment
+
+daly_ae <- tibble(val = 0.114, lo = 0.011, hi = 0.324) %>% # Adverse events
+  crossing(select(rsk_adj, dur, adj = val)) %>%
+  mutate(across(c(val, lo, hi), ~ .x * adj), .keep = "unused") %>%
+  mutate(type = "ae") %>%
+  relocate(type, dur)
+
+# 3.1.3 Serious adverse events
+daly_sae <- tibble(val = 0.35, lo = 0.25, hi = 0.50) %>% # Adverse events
+  crossing(select(rsk_adj, dur, adj = val)) %>%
+  mutate(across(c(val, lo, hi), ~ .x * adj), .keep = "unused") %>%
+  mutate(type = "sae") %>%
+  relocate(type, dur)
+rm(rsk_adj)
+
+# 3.1.4 Total treatment DALYs
+daly_rx <- bind_rows(daly_tbmed, daly_ae, daly_sae)
+rm(daly_tbmed, daly_ae, daly_sae)
+
+daly_all <- daly_rx %>%
+  group_by(dur) %>%
+  summarise(across(c(val, lo, hi), sum), .groups = "drop") %>%
+  mutate(type = "all") %>%
+  relocate(type, dur)
+
+export(daly_all, here("data", "runs_daly_rx_base.Rdata"))
+
+daly_rx <- daly_rx %>%
+  bind_rows(daly_all) %>%
+  mutate(dur = factor(dur, levels = c("6m", "4m", "2m"), ordered = TRUE)) %>%
+  mutate(type = factor(type, levels = c("tbmed", "ae", "sae", "all"), ordered = TRUE)) %>%
+  relocate(type, dur) %>%
+  arrange(type, dur)
+
+# 3.1.5 Plots of treatment DALYs
+png(here("plots", "02_daly_rx_groups.png"), width = 8, height = 6, units = "in", res = 500)
+ggplot() +
+  facet_wrap(~type, labeller = labeller(type = c(tbmed = "Receiving TB medication", ae = "Adverse events", sae = "Serious adverse events", all = "Total treatment DALYs"))) +
+  geom_point(data = daly_rx, aes(x = dur, y = val), size = 3, colour = "#006D77") +
+  geom_errorbar(data = daly_rx, aes(x = dur, ymin = lo, ymax = hi), width = 0.2, linewidth = 0.5, colour = "#006D77") +
+  scale_y_continuous(labels = scales::number_format(accuracy = 0.01), breaks = seq(0, 0.16, 0.02), expand = expansion(mult = c(0.01, 0.01))) +
+  scale_x_discrete(labels = c("6m" = "6 months", "4m" = "4 months", "2m" = "2 months")) +
+  coord_cartesian(ylim = c(0, 0.16)) +
+  labs(x = "Treatment duration", y = "DALYs", subtitle = "DALYs associated with treatment") +
+  theme_light() +
+  theme(text = element_text(family = "Open Sans"))
+dev.off()
+
+# 3.2 Random draws of treatment DALYs
+uids <- unique(import(here("data", "runs_rlps.Rdata"), trust = TRUE)$uid)
+
+daly_rx <- tibble(uid = uids) %>%
+  crossing(select(daly_all, dur, lo, hi)) %>%
+  mutate(daly_rx = runif(n(), min = lo, max = hi)) %>%
+  select(uid, dur, daly_rx) %>%
+  pivot_wider(names_from = dur, values_from = daly_rx, names_prefix = "daly_rx_")
+rm(daly_all, uids)
+
+export(daly_rx, here("data", "runs_daly_rx.Rdata"))
+
+# 3.3 Exploratory plots of treatment DALYs
+daly_rx <- daly_rx %>%
+  pivot_longer(cols = starts_with("daly_rx_"), names_to = "dur", names_prefix = "daly_rx_", values_to = "daly_rx")
+
+png(here("plots", "02_daly_rx.png"), width = 8, height = 6, units = "in", res = 500)
+ggplot() +
+  facet_wrap(~dur, scales = "free_x", labeller = labeller(dur = c("6m" = "6 months", "4m" = "4 months", "2m" = "2 months"))) +
+  geom_histogram(data = daly_rx, aes(x = daly_rx), bins = 10, colour = "#FFFFFF", fill = "#006D77") +
+  scale_y_continuous(expand = expansion(mult = c(0.01, 0.01))) +
+  scale_x_continuous(labels = scales::number_format(accuracy = 0.001), breaks = scales::pretty_breaks(n = 4), expand = expansion(mult = c(0.06, 0.06))) +
+  labs(x = "DALYs", y = "Count", subtitle = "Distribution of treatment DALYs") +
+  theme_light() +
+  theme(text = element_text(family = "Open Sans"), axis.text.x = element_text(angle = 45, hjust = 1))
+dev.off()
+rm(daly_rx)
