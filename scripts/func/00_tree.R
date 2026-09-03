@@ -5,19 +5,6 @@
 #  Code by Alvaro Schwalb (alvaro.schwalb@lshtm.ac.uk)           #
 #----------------------------------------------------------------#
 
-# Packages
-suppressPackageStartupMessages({
-  library(here)
-  library(rio)
-  library(tidyverse)
-})
-
-# Settings
-options(scipen = 999)
-options(digits = 3)
-rm(list = ls())
-
-# 1. Decision tree function ======
 tree <- function(bm, num, prop_htt, prop_mtt, prop_ett, sens, rxcomp, rxouts) {
 
   if (!bm %in% c("NoBM.6", "BM.2.6", "BM..46", "BM.246")) {
@@ -163,22 +150,4 @@ tree <- function(bm, num, prop_htt, prop_mtt, prop_ett, sens, rxcomp, rxouts) {
   }
 
   prob
-}
-
-# 2. DALY calculation function ======
-daly <- function(prob, daly_rx, daly_outs) {
-
-  if (!is.numeric(daly_rx) || is.null(names(daly_rx)) || !setequal(names(daly_rx), c("6m", "4m", "2m"))) {
-    stop("daly_rx must be a named numeric vector with elements: 6m, 4m, 2m.")
-  }
-
-  if (!is.numeric(daly_outs) || is.null(names(daly_outs)) || !setequal(names(daly_outs), c("succ", "fail", "norx"))) {
-    stop("daly_outs must be a named numeric vector with elements: succ, fail, norx.")
-  }
-
-  prob %>%
-    filter((from %in% c("htt", "mtt", "ett") & to %in% names(daly_rx)) | to %in% names(daly_outs)) %>%
-    mutate(dalys = if_else(to %in% names(daly_rx), val * daly_rx[to], val * daly_outs[to])) %>%
-    pull(dalys) %>%
-    sum()
 }
