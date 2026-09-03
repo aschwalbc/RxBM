@@ -115,7 +115,11 @@ daly_all <- daly_rx %>%
   mutate(type = "all") %>%
   relocate(type, dur)
 
-export(daly_all, here("data", "runs_daly_rx_base.Rdata"))
+daly_rx_base <- daly_all %>%
+  select(dur, val) %>%
+  pivot_wider(names_from = dur, values_from = val)
+export(daly_rx_base, here("data", "runs_daly_rx_base.Rdata"))
+rm(daly_rx_base)
 
 daly_rx <- daly_rx %>%
   bind_rows(daly_all) %>%
@@ -146,9 +150,8 @@ daly_rx <- tibble(uid = uids) %>%
   mutate(daly_rx = runif(n(), min = lo, max = hi)) %>%
   select(uid, dur, daly_rx) %>%
   pivot_wider(names_from = dur, values_from = daly_rx, names_prefix = "daly_rx_")
-rm(daly_all, uids)
-
 export(daly_rx, here("data", "runs_daly_rx.Rdata"))
+rm(daly_all, uids)
 
 # 3.1.7 Exploratory plots of treatment DALYs
 daly_rx <- daly_rx %>%
@@ -167,18 +170,22 @@ dev.off()
 rm(daly_rx)
 
 # 3.2 Relapse and non-completion DALYs
-daly_outs_base <- tibble(type = c("norx", "rx"), val = c(22.09, 8.46), lo = c(19.51, 6.10), hi = c(24.84, 11.35)) %>% # Treated and untreated TB DALYs
-  bind_rows(filter(., type == "rx") %>% mutate(across(c(val, lo, hi), ~ .x * 1.5), type = "rlps")) # Relapse based on treated TB DALYs
+daly_outs_all <- tibble(type = c("norx", "succ"), val = c(22.09, 8.46), lo = c(19.51, 6.10), hi = c(24.84, 11.35)) %>% # Treated and untreated TB DALYs
+  bind_rows(filter(., type == "succ") %>% mutate(across(c(val, lo, hi), ~ .x * 1.5), type = "fail")) # Treatment failure based on treated TB DALYs
 
+daly_outs_base <- daly_outs_all %>%
+  select(type, val) %>%
+  pivot_wider(names_from = type, values_from = val)
 export(daly_outs_base, here("data", "runs_daly_outs_base.Rdata"))
+rm(daly_outs_base)
 
 # 3.2.1 Plots of treatment outcome DALYs
 png(here("plots", "02_daly_outs_groups.png"), width = 8, height = 6, units = "in", res = 500)
 ggplot() +
-  geom_point(data = daly_outs_base, aes(x = type, y = val), size = 3, colour = "#006D77") +
-  geom_errorbar(data = daly_outs_base, aes(x = type, ymin = lo, ymax = hi), width = 0.2, linewidth = 0.5, colour = "#006D77") +
+  geom_point(data = daly_outs_all, aes(x = type, y = val), size = 3, colour = "#006D77") +
+  geom_errorbar(data = daly_outs_all, aes(x = type, ymin = lo, ymax = hi), width = 0.2, linewidth = 0.5, colour = "#006D77") +
   scale_y_continuous(labels = scales::number_format(accuracy = 1), breaks = seq(0, 25, 5), expand = expansion(mult = c(0.01, 0.01))) +
-  scale_x_discrete(labels = c("norx" = "Non-completion", "rlps" = "Treatment failure/relapse", "rx" = "Treated")) +
+  scale_x_discrete(limits = c("norx", "fail", "succ"), labels = c("norx" = "Non-completion", "fail" = "Treatment failure/relapse", "succ" = "Successful treatment")) +
   coord_cartesian(ylim = c(0, 25)) +
   labs(x = "Treatment outcome", y = "DALYs", subtitle = "DALYs associated with treatment outcomes") +
   theme_light() +
@@ -189,21 +196,21 @@ dev.off()
 uids <- unique(import(here("data", "runs_rlps.Rdata"), trust = TRUE)$uid)
 
 daly_outs <- tibble(uid = uids) %>%
-  crossing(select(daly_outs_base, type, lo, hi)) %>%
-  mutate(daly_rx = runif(n(), min = lo, max = hi)) %>%
-  select(uid, type, daly_rx) %>%
-  pivot_wider(names_from = type, values_from = daly_rx, names_prefix = "daly_outs_")
-rm(daly_outs_base, uids)
-
+  crossing(select(daly_outs_all, type, lo, hi)) %>%
+  mutate(daly_outs = runif(n(), min = lo, max = hi)) %>%
+  select(uid, type, daly_outs) %>%
+  pivot_wider(names_from = type, values_from = daly_outs, names_prefix = "daly_outs_")
 export(daly_outs, here("data", "runs_daly_outs.Rdata"))
+rm(daly_outs_all, uids)
 
 # 3.2.3 Exploratory plots of treatment outcome DALYs
 daly_outs <- daly_outs %>%
-  pivot_longer(cols = starts_with("daly_outs_"), names_to = "dur", names_prefix = "daly_outs_", values_to = "daly_outs")
+  pivot_longer(cols = starts_with("daly_outs_"), names_to = "type", names_prefix = "daly_outs_", values_to = "daly_outs") %>%
+  mutate(type = factor(type, levels = c("norx", "fail", "succ")))
 
 png(here("plots", "02_daly_outs.png"), width = 8, height = 6, units = "in", res = 500)
 ggplot() +
-  facet_wrap(~dur, scales = "free_x", labeller = labeller(dur = c("6m" = "6 months", "4m" = "4 months", "2m" = "2 months"))) +
+  facet_wrap(~type, scales = "free_x", labeller = labeller(type = c("norx" = "Non-completion", "fail" = "Treatment failure/relapse", "succ" = "Successful treatment"))) +
   geom_histogram(data = daly_outs, aes(x = daly_outs), bins = 10, colour = "#FFFFFF", fill = "#006D77") +
   scale_y_continuous(expand = expansion(mult = c(0.01, 0.01))) +
   scale_x_continuous(labels = scales::number_format(accuracy = 0.1), breaks = scales::pretty_breaks(n = 4), expand = expansion(mult = c(0.06, 0.06))) +
