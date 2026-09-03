@@ -121,6 +121,13 @@ daly_rx_base <- daly_all %>%
 export(daly_rx_base, here("data", "runs_daly_rx_base.Rdata"))
 rm(daly_rx_base)
 
+daly_rx_range <- daly_all %>%
+  select(dur, lo, hi) %>%
+  pivot_longer(cols = c(lo, hi), names_to = "level", values_to = "value") %>%
+  pivot_wider(names_from = dur, values_from = value)
+export(daly_rx_range, here("data", "runs_daly_rx_range.Rdata"))
+rm(daly_rx_range)
+
 daly_rx <- daly_rx %>%
   bind_rows(daly_all) %>%
   mutate(dur = factor(dur, levels = c("6m", "4m", "2m"), ordered = TRUE)) %>%
@@ -178,6 +185,13 @@ daly_outs_base <- daly_outs_all %>%
   pivot_wider(names_from = type, values_from = val)
 export(daly_outs_base, here("data", "runs_daly_outs_base.Rdata"))
 rm(daly_outs_base)
+
+daly_outs_range <- daly_outs_all %>%
+  select(type, lo, hi) %>%
+  pivot_longer(cols = c(lo, hi), names_to = "level", values_to = "value") %>%
+  pivot_wider(names_from = type, values_from = value)
+export(daly_outs_range, here("data", "runs_daly_outs_range.Rdata"))
+rm(daly_outs_range)
 
 # 3.2.1 Plots of treatment outcome DALYs
 png(here("plots", "02_daly_outs_groups.png"), width = 8, height = 6, units = "in", res = 500)
