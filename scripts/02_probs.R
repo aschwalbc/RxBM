@@ -149,7 +149,20 @@ ggplot() +
   theme(text = element_text(family = "Open Sans"))
 dev.off()
 
-# 3.1.6 Random draws of treatment DALYs
+# 3.1.6 Plots of overall treatment DALYs
+png(here("plots", "02_daly_rx_all.png"), width = 8, height = 6, units = "in", res = 500)
+ggplot() +
+  geom_point(data = filter(daly_rx, type == "all"), aes(x = dur, y = val), size = 3, colour = "#006D77") +
+  geom_errorbar(data = filter(daly_rx, type == "all"), aes(x = dur, ymin = lo, ymax = hi), width = 0.2, linewidth = 0.5, colour = "#006D77") +
+  scale_y_continuous(labels = scales::number_format(accuracy = 0.01), breaks = seq(0, 0.16, 0.02), expand = expansion(mult = c(0.01, 0.01))) +
+  scale_x_discrete(labels = c("6m" = "6 months", "4m" = "4 months", "2m" = "2 months")) +
+  coord_cartesian(ylim = c(0, 0.16)) +
+  labs(x = "Treatment duration", y = "DALYs", subtitle = "DALYs associated with treatment") +
+  theme_light() +
+  theme(text = element_text(family = "Open Sans"))
+dev.off()
+
+# 3.1.7 Random draws of treatment DALYs
 uids <- unique(import(here("data", "runs_rlps.Rdata"), trust = TRUE)$uid)
 
 daly_rx <- tibble(uid = uids) %>%
@@ -160,7 +173,7 @@ daly_rx <- tibble(uid = uids) %>%
 export(daly_rx, here("data", "runs_daly_rx.Rdata"))
 rm(daly_all, uids)
 
-# 3.1.7 Exploratory plots of treatment DALYs
+# 3.1.8 Exploratory plots of treatment DALYs
 daly_rx <- daly_rx %>%
   pivot_longer(cols = starts_with("daly_rx_"), names_to = "dur", names_prefix = "daly_rx_", values_to = "daly_rx")
 
@@ -199,7 +212,7 @@ ggplot() +
   geom_point(data = daly_outs_all, aes(x = type, y = val), size = 3, colour = "#006D77") +
   geom_errorbar(data = daly_outs_all, aes(x = type, ymin = lo, ymax = hi), width = 0.2, linewidth = 0.5, colour = "#006D77") +
   scale_y_continuous(labels = scales::number_format(accuracy = 1), breaks = seq(0, 25, 5), expand = expansion(mult = c(0.01, 0.01))) +
-  scale_x_discrete(limits = c("norx", "fail", "succ"), labels = c("norx" = "Non-completion", "fail" = "Treatment failure/relapse", "succ" = "Successful treatment")) +
+  scale_x_discrete(limits = c("norx", "fail", "succ"), labels = c("norx" = "Non-uptake", "fail" = "Treatment failure/relapse", "succ" = "Successful treatment")) +
   coord_cartesian(ylim = c(0, 25)) +
   labs(x = "Treatment outcome", y = "DALYs", subtitle = "DALYs associated with treatment outcomes") +
   theme_light() +
@@ -224,7 +237,7 @@ daly_outs <- daly_outs %>%
 
 png(here("plots", "02_daly_outs.png"), width = 8, height = 6, units = "in", res = 500)
 ggplot() +
-  facet_wrap(~type, scales = "free_x", labeller = labeller(type = c("norx" = "Non-completion", "fail" = "Treatment failure/relapse", "succ" = "Successful treatment"))) +
+  facet_wrap(~type, scales = "free_x", labeller = labeller(type = c("norx" = "Non-uptake", "fail" = "Treatment failure/relapse", "succ" = "Successful treatment"))) +
   geom_histogram(data = daly_outs, aes(x = daly_outs), bins = 10, colour = "#FFFFFF", fill = "#006D77") +
   scale_y_continuous(expand = expansion(mult = c(0.01, 0.01))) +
   scale_x_continuous(labels = scales::number_format(accuracy = 0.1), breaks = scales::pretty_breaks(n = 4), expand = expansion(mult = c(0.06, 0.06))) +
