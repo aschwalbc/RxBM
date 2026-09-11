@@ -1,7 +1,7 @@
 #----------------------------------------------------------------#
 #  RxBM:                                                         #
 #  Script: 03_run.R                                              #
-#  Running decision tree model                                  #
+#  Running decision tree model                                   #
 #  Code by Alvaro Schwalb (alvaro.schwalb@lshtm.ac.uk)           #
 #----------------------------------------------------------------#
 
@@ -47,6 +47,7 @@ base <- map_dfr(bms, function(bm) {
          prp_dalys = dif_dalys / num_dalys[bm == "NoBM.6"],
          prp_fails = dif_fails / num_fails[bm == "NoBM.6"]) %>%
   select(bm, param, level, num_dalys, num_fails, dif_dalys, dif_fails, prp_dalys, prp_fails)
+export(base, here("data", "runs_base.Rdata"))
 
 # 1.3 DALYs and treatment failures by component
 df <- map_dfr(bms, function(bm) {
