@@ -91,7 +91,7 @@ trnd_fail <- trnd %>%
   mutate(vs_nobm = val - trnd$fails[trnd$bm == "NoBM.6" & trnd$param == "base"] / num) %>%
   mutate(vs_base = val - setNames(trnd$fails[trnd$param == "base"], trnd$bm[trnd$param == "base"])[bm] / num)
 
-# 2.4 Tornado plots ======
+# 1.4 Tornado plots
 param_names <- c(sens = "BM sensitivity", rxcomp = "Treatment uptake", prop_mtt = "MTT distribution",
                  daly_rx = "Treatment DALYs", daly_outs = "Outcome DALYs")
 
@@ -103,12 +103,10 @@ param_labs <- imap_chr(trnd_range, function(rng, param) {
   }
 })
 
-# One data frame per metric, and the params excluded from each (daly ranges don't affect fails)
 tornado_data <- list(dalys = trnd_daly, fails = trnd_fail)
 tornado_excl <- list(dalys = character(), fails = c("daly_rx", "daly_outs"))
 metric_labs <- c(dalys = "DALYs", fails = "unfavourable treatment outcomes")
 
-# One label per comparison column, i.e. baseline being compared against
 comparison_labs <- c(vs_nobm = "vs. NoBM.6", vs_base = "vs. Baseline parameters")
 
 for (metric in names(tornado_data)) {
@@ -127,7 +125,7 @@ for (metric in names(tornado_data)) {
       pivot_longer(cols = c(lo, hi), names_to = "level", values_to = "val") %>%
       mutate(level = factor(level, levels = c("lo", "hi"), labels = c("Low value", "High value")))
 
-    file_name <- sprintf("03_tornado_%s_%s.png", metric, sub("vs_", "", comparison))
+    file_name <- sprintf("04_tornado_%s_%s.png", metric, sub("vs_", "", comparison))
     n_params <- n_distinct(data_m$param)
     plot_height <- 3 + n_params * 1
     plot_width <- plot_height * 1.5
