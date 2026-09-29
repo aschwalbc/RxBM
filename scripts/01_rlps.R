@@ -23,7 +23,8 @@ df <- import(here("data", "rlps_bmrc.csv")) %>%
   filter(dur < 7) %>%
   filter(str_detect(as.character(reg), "^[^/]*R[^/]*(/[^/]*R[^/]*)*$")) %>% # Rifampicin-containing regimens throughout
   filter(str_detect(as.character(reg), "Z")) %>% # Pyrazinamide-containing regimens anywhere
-  select(dur, pop, rlps = rlps_pct)
+  select(dur, pop, rlps = rlps_pct) %>%
+  add_row(dur = 2, pop = 483, rlps = 0.1643)
 
 # 2. Overall curve ======
 # 2.1 Generalised linear model with quasibinomial family
