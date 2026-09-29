@@ -24,7 +24,7 @@ df <- import(here("data", "rlps_bmrc.csv")) %>%
   filter(str_detect(as.character(reg), "^[^/]*R[^/]*(/[^/]*R[^/]*)*$")) %>% # Rifampicin-containing regimens throughout
   filter(str_detect(as.character(reg), "Z")) %>% # Pyrazinamide-containing regimens anywhere
   select(dur, pop, rlps = rlps_pct) %>%
-  add_row(dur = 2, pop = 483, rlps = 0.1643)
+  add_row(dur = 2, pop = 483, rlps = 0.1643) # TRUNCATE (Paton et al. Lancet Infect Dis 2025)
 
 # 2. Overall curve ======
 # 2.1 Generalised linear model with quasibinomial family
@@ -40,8 +40,10 @@ rm(pred)
 # 2.2 Relapse probabilities by treatment duration
 png(here("plots", "01_rlps_all.png"), width = 8, height = 6, units = "in", res = 500)
 ggplot() +
-  geom_line(data = fit_df, aes(x = dur, y = fit, colour = group), linewidth = 0.8) +
-  geom_ribbon(data = fit_df, aes(x = dur, ymin = lo, ymax = hi, fill = group), alpha = 0.2) +
+  geom_line(data = filter(fit_df, dur <= 2), aes(x = dur, y = fit, colour = group), linewidth = 0.8, linetype = "dashed", alpha = 0.2, show.legend = FALSE) +
+  geom_ribbon(data = filter(fit_df, dur <= 2), aes(x = dur, ymin = lo, ymax = hi, fill = group), alpha = 0.05, show.legend = FALSE) +
+  geom_line(data = filter(fit_df, dur >= 2), aes(x = dur, y = fit, colour = group), linewidth = 0.8) +
+  geom_ribbon(data = filter(fit_df, dur >= 2), aes(x = dur, ymin = lo, ymax = hi, fill = group), alpha = 0.2) +
   geom_point(data = df, aes(x = dur, y = rlps), shape = 2, size = 2) +
   scale_colour_manual(breaks = c("all"), values = c(all = "#006D77"), labels = c(all = "Overall")) +
   scale_fill_manual(breaks = c("all"), values = c(all = "#006D77"), labels = c(all = "Overall")) +
@@ -66,9 +68,18 @@ groups <- rxneeds(fit, prop_htt, prop_mtt)
 export(groups$outcomes, here("data", "runs_rlps_base.Rdata"))
 rm(prop_htt, prop_mtt)
 
+trunc <- tibble(group = c("ett", "mtt", "htt"), rlps = c(10, 31, 24), pop = c(147, 161, 68)) %>% # TRUNCATE
+  mutate(val = rlps / pop) %>%
+  mutate(se = sqrt(val * (1 - val) / pop)) %>%
+  mutate(lo = pmax(val - 1.96 * se, 0), hi = pmin(val + 1.96 * se, 1)) %>%
+  select(group, val, lo, hi)
+
 png(here("plots", "01_rlps_groups.png"), width = 8, height = 6, units = "in", res = 500)
 ggplot() +
-  geom_line(data = groups$curves, aes(x = dur, y = fit, colour = group), linewidth = 0.8) +
+  geom_line(data = filter(groups$curves, dur <= 2), aes(x = dur, y = fit, colour = group), linewidth = 0.8, linetype = "dashed", alpha = 0.2, show.legend = FALSE) +
+  geom_line(data = filter(groups$curves, dur >= 2), aes(x = dur, y = fit, colour = group), linewidth = 0.8) +
+  geom_errorbar(data = trunc, aes(x = 2, ymin = lo, ymax = hi, colour = group), width = 0.1, show.legend = FALSE) +
+  geom_point(data = trunc, aes(x = 2, y = val, colour = group), size = 2, show.legend = FALSE) +
   scale_colour_manual(breaks = c("htt", "mtt", "ett"), values = c(htt = "#6A040F", mtt = "#DC2F02", ett = "#FAA307"),
                       labels = c(htt = "Harder-to-treat", mtt = "Moderately-harder-to-treat", ett = "Easier-to-treat")) +
   scale_y_continuous(labels = scales::percent_format(accuracy = 1), breaks = seq(0, 1, 0.1), expand = expansion(mult = c(0.01, 0.01))) +
@@ -80,7 +91,7 @@ ggplot() +
   theme_light() +
   theme(text = element_text(family = "Open Sans"), legend.position = "bottom")
 dev.off()
-rm(groups)
+rm(groups, trunc)
 
 # 4. Treatment-need distribution =======
 # 4.1 Random draws of treatment-need distribution
