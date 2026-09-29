@@ -24,7 +24,12 @@ df <- import(here("data", "rlps_bmrc.csv")) %>%
   filter(str_detect(as.character(reg), "^[^/]*R[^/]*(/[^/]*R[^/]*)*$")) %>% # Rifampicin-containing regimens throughout
   filter(str_detect(as.character(reg), "Z")) %>% # Pyrazinamide-containing regimens anywhere
   select(dur, pop, rlps = rlps_pct) %>%
-  add_row(dur = 2, pop = 483, rlps = 0.1643) # TRUNCATE (Paton et al. Lancet Infect Dis 2025)
+  add_row(dur = 2, pop = 493, rlps = 0.1643) %>% # TRUNCATE (Paton et al. Lancet Infect Dis 2025)
+  add_row(dur = 4, pop = 1575, rlps = 0.0717) %>% # S31 (Dorman et al. N Engl J Med 2021)
+  add_row(dur = 4, pop = 372, rlps = 0.0591) %>% # RIFASHORT (Jindani et al. NEJM Evid 2023)
+  add_row(dur = 4, pop = 694, rlps = 0.1628) %>% # OFLOTUB (Merle et al. N Engl J Med 2014)
+  add_row(dur = 4, pop = 1119, rlps = 0.1475) %>% # REMoxTB (Gillespie et al. N Engl J Med 2014)
+  add_row(dur = 4, pop = 165, rlps = 0.1758) # RIFAQUIN (Jindani et al. N Engl J Med 2014)
 
 # 2. Overall curve ======
 # 2.1 Generalised linear model with quasibinomial family
