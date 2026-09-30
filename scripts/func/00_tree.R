@@ -55,8 +55,8 @@ tree <- function(bm, num, prop_htt, prop_mtt, prop_ett, sens, rxuptk, rxcomp, rx
     rxuptk <- rxuptk_base
   } else if (!is.numeric(rxuptk) || rxuptk <= 0 || rxuptk > 1) {
     stop("Invalid value for rxuptk: must be between 0 and 1.")
-  } else if (rxuptk > rxuptk_base) {
-    warning(paste0("Provided rxuptk should be below ", rxuptk_base, "."))
+  } else if (rxuptk < rxuptk_base) {
+    warning(paste0("Provided rxuptk should be above ", rxuptk_base, "."))
   }
 
   rxcomp_base <- 0.8
@@ -132,14 +132,14 @@ tree <- function(bm, num, prop_htt, prop_mtt, prop_ett, sens, rxuptk, rxcomp, rx
                            bm == "BM.246" & from == "ett" & to == "4m" ~ (1 - sens) / 2,
                            bm == "BM.246" & from == "ett" & to == "2m" ~ sens,
                            # Treatment outcomes
-                           str_detect(from, "_6m$") & to == "succ" ~ (1 - rxouts[str_replace(from, "^([a-z]+)_([0-9]+)m$", "\\1_rx\\2")]) * rxcomp_base * rxuptk,
-                           str_detect(from, "_6m$") & to == "fail" ~ rxouts[str_replace(from, "^([a-z]+)_([0-9]+)m$", "\\1_rx\\2")] * rxcomp_base * rxuptk,
-                           str_detect(from, "_6m$") & to == "nocomp" ~ (1 - rxcomp_base) * rxuptk,
-                           str_detect(from, "_6m$") & to == "nouptk" ~ 1 - rxuptk,
-                           str_detect(from, "_(4|2)m$") & to == "succ" ~ (1 - rxouts[str_replace(from, "^([a-z]+)_([0-9]+)m$", "\\1_rx\\2")]) * rxcomp * rxuptk_base,
-                           str_detect(from, "_(4|2)m$") & to == "fail" ~ rxouts[str_replace(from, "^([a-z]+)_([0-9]+)m$", "\\1_rx\\2")] * rxcomp * rxuptk_base,
-                           str_detect(from, "_(4|2)m$") & to == "nocomp" ~ (1 - rxcomp) * rxuptk_base,
-                           str_detect(from, "_(4|2)m$") & to == "nouptk" ~ 1 - rxuptk_base))
+                           str_detect(from, "_6m$") & to == "succ" ~ (1 - rxouts[str_replace(from, "^([a-z]+)_([0-9]+)m$", "\\1_rx\\2")]) * rxcomp_base * rxuptk_base,
+                           str_detect(from, "_6m$") & to == "fail" ~ rxouts[str_replace(from, "^([a-z]+)_([0-9]+)m$", "\\1_rx\\2")] * rxcomp_base * rxuptk_base,
+                           str_detect(from, "_6m$") & to == "nocomp" ~ (1 - rxcomp_base) * rxuptk_base,
+                           str_detect(from, "_6m$") & to == "nouptk" ~ 1 - rxuptk_base,
+                           str_detect(from, "_(4|2)m$") & to == "succ" ~ (1 - rxouts[str_replace(from, "^([a-z]+)_([0-9]+)m$", "\\1_rx\\2")]) * rxcomp * rxuptk,
+                           str_detect(from, "_(4|2)m$") & to == "fail" ~ rxouts[str_replace(from, "^([a-z]+)_([0-9]+)m$", "\\1_rx\\2")] * rxcomp * rxuptk,
+                           str_detect(from, "_(4|2)m$") & to == "nocomp" ~ (1 - rxcomp) * rxuptk,
+                           str_detect(from, "_(4|2)m$") & to == "nouptk" ~ 1 - rxuptk))
 
   for (i in seq_len(nrow(prob))) {
     if (prob$from[i] == "root") {
