@@ -11,8 +11,8 @@ daly <- function(prob, daly_rx, daly_outs) {
     stop("daly_rx must be a named numeric vector with elements: 6m, 4m, 2m.")
   }
 
-  if (!is.numeric(daly_outs) || is.null(names(daly_outs)) || !setequal(names(daly_outs), c("succ", "fail", "norx"))) {
-    stop("daly_outs must be a named numeric vector with elements: succ, fail, norx.")
+  if (!is.numeric(daly_outs) || is.null(names(daly_outs)) || !setequal(names(daly_outs), c("succ", "fail", "nocomp", "nouptk"))) {
+    stop("daly_outs must be a named numeric vector with elements: succ, fail, nocomp, nouptk.")
   }
 
   prob %>%

@@ -51,25 +51,19 @@ rm(sens)
 # 2.1 Random draws of treatment uptake
 uids <- unique(import(here("data", "runs_rlps.Rdata"), trust = TRUE)$uid)
 
-rxuptk_base <- tibble(uid = uids)  %>%
-  mutate(rxuptk = runif(n(), min = 0.80, max = 0.85))
-
-rxuptk <- rxuptk_base %>%
-  crossing(bmrxuptk = seq(0.80, 0.95, by = 0.05)) %>%
-  mutate(rxuptk = rxuptk + (bmrxuptk - 0.80)) %>%
-  mutate(bmrxuptk = sprintf("%.2f-%.2f", bmrxuptk, bmrxuptk + 0.05)) %>%
-  select(uid, bmrxuptk, rxuptk) %>%
-  arrange(bmrxuptk)
+rxuptk <- tibble(uid = uids) %>%
+  mutate(bmrxuptk = "0.95-1.00", rxuptk = runif(n(), min = 0.95, max = 1.00)) %>%
+  select(uid, bmrxuptk, rxuptk)
 export(rxuptk, here("data", "runs_rxuptk.Rdata"))
-rm(rxuptk_base, uids)
+rm(uids)
 
 # 2.2 Exploratory plots of treatment uptake
 png(here("plots", "02_rxuptk.png"), width = 8, height = 6, units = "in", res = 500)
 ggplot() +
-  geom_histogram(data = filter(rxuptk, bmrxuptk == "0.80-0.85"), aes(x = rxuptk), bins = 10, colour = "#FFFFFF", fill = "#006D77") +
+  geom_histogram(data = filter(rxuptk, bmrxuptk == "0.95-1.00"), aes(x = rxuptk), bins = 10, colour = "#FFFFFF", fill = "#006D77") +
   scale_y_continuous(breaks = seq(0, 15, 5), labels = seq(0, 15, 5), expand = expansion(mult = c(0.01, 0.01))) +
-  scale_x_continuous(breaks = seq(0.80, 0.85, 0.01), labels = scales::percent_format(accuracy = 1)(seq(0, 0.05, 0.01)), expand = expansion(mult = c(0.06, 0.06))) +
-  coord_cartesian(xlim = c(0.80, 0.85), ylim = c(0, 15)) +
+  scale_x_continuous(breaks = seq(0.95, 1.00, 0.01), labels = scales::percent_format(accuracy = 1)(seq(0, 0.05, 0.01)), expand = expansion(mult = c(0.06, 0.06))) +
+  coord_cartesian(xlim = c(0.95, 1.00), ylim = c(0, 15)) +
   labs(x = "Treatment uptake", y = "Count", subtitle = "Distribution of treatment uptake") +
   theme_light() +
   theme(text = element_text(family = "Open Sans"))
@@ -219,8 +213,9 @@ dev.off()
 rm(daly_rx)
 
 # 4.2 Relapse and non-completion DALYs
-daly_outs_all <- tibble(type = c("norx", "succ"), val = c(22.09, 8.46), lo = c(19.51, 6.10), hi = c(24.84, 11.35)) %>% # Treated and untreated TB DALYs
-  bind_rows(filter(., type == "succ") %>% mutate(across(c(val, lo, hi), ~ .x * 1.5), type = "fail")) # Treatment failure based on treated TB DALYs
+daly_outs_all <- tibble(type = c("nouptk", "succ"), val = c(22.09, 8.46), lo = c(19.51, 6.10), hi = c(24.84, 11.35)) %>% # Treated and untreated TB DALYs
+  bind_rows(mutate(filter(., type == "succ"), across(c(val, lo, hi), ~ .x * 1.5), type = "nocomp")) %>% # Non-completion based on treated TB DALYs
+  bind_rows(mutate(filter(., type == "succ"), across(c(val, lo, hi), ~ .x * 1.2), type = "fail")) # Treatment failure based on treated TB DALYs
 
 daly_outs_base <- daly_outs_all %>%
   select(type, val) %>%
@@ -241,7 +236,7 @@ ggplot() +
   geom_point(data = daly_outs_all, aes(x = type, y = val), size = 3, colour = "#006D77") +
   geom_errorbar(data = daly_outs_all, aes(x = type, ymin = lo, ymax = hi), width = 0.2, linewidth = 0.5, colour = "#006D77") +
   scale_y_continuous(labels = scales::number_format(accuracy = 1), breaks = seq(0, 25, 5), expand = expansion(mult = c(0.01, 0.01))) +
-  scale_x_discrete(limits = c("norx", "fail", "succ"), labels = c("norx" = "Non-uptake", "fail" = "Treatment failure/relapse", "succ" = "Successful treatment")) +
+  scale_x_discrete(limits = c("nouptk", "nocomp", "fail", "succ"), labels = c("nouptk" = "Non-uptake", "nocomp" = "Non-completion", "fail" = "Treatment failure/relapse", "succ" = "Successful treatment")) +
   coord_cartesian(ylim = c(0, 25)) +
   labs(x = "Treatment outcome", y = "DALYs", subtitle = "DALYs associated with treatment outcomes") +
   theme_light() +
@@ -262,11 +257,11 @@ rm(daly_outs_all, uids)
 # 4.2.3 Exploratory plots of treatment outcome DALYs
 daly_outs <- daly_outs %>%
   pivot_longer(cols = starts_with("daly_outs_"), names_to = "type", names_prefix = "daly_outs_", values_to = "daly_outs") %>%
-  mutate(type = factor(type, levels = c("norx", "fail", "succ")))
+  mutate(type = factor(type, levels = c("nouptk", "nocomp", "fail", "succ")))
 
 png(here("plots", "02_daly_outs.png"), width = 8, height = 6, units = "in", res = 500)
 ggplot() +
-  facet_wrap(~type, scales = "free_x", labeller = labeller(type = c("norx" = "Non-uptake", "fail" = "Treatment failure/relapse", "succ" = "Successful treatment"))) +
+  facet_wrap(~type, scales = "free_x", labeller = labeller(type = c("nouptk" = "Non-uptake", "nocomp" = "Non-completion", "fail" = "Treatment failure/relapse", "succ" = "Successful treatment"))) +
   geom_histogram(data = daly_outs, aes(x = daly_outs), bins = 10, colour = "#FFFFFF", fill = "#006D77") +
   scale_y_continuous(expand = expansion(mult = c(0.01, 0.01))) +
   scale_x_continuous(labels = scales::number_format(accuracy = 0.1), breaks = scales::pretty_breaks(n = 4), expand = expansion(mult = c(0.06, 0.06))) +
