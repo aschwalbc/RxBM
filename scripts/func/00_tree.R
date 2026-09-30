@@ -5,7 +5,7 @@
 #  Code by Alvaro Schwalb (alvaro.schwalb@lshtm.ac.uk)           #
 #----------------------------------------------------------------#
 
-tree <- function(bm, num, prop_htt, prop_mtt, prop_ett, sens, rxcomp, rxouts) {
+tree <- function(bm, num, prop_htt, prop_mtt, prop_ett, sens, rxuptk, rxcomp, rxouts) {
 
   if (!bm %in% c("NoBM.6", "BM.2.6", "BM..46", "BM.246")) {
     stop("Invalid value for BM: must be one of 'NoBM.6', 'BM.2.6', 'BM..46', or 'BM.246'.")
@@ -49,6 +49,16 @@ tree <- function(bm, num, prop_htt, prop_mtt, prop_ett, sens, rxcomp, rxouts) {
     stop("Invalid value for sens: must be between 0 and 1.")
   }
 
+  rxuptk_base <- 0.95
+
+  if (is.null(rxuptk)) {
+    rxuptk <- rxuptk_base
+  } else if (!is.numeric(rxuptk) || rxuptk <= 0 || rxuptk > 1) {
+    stop("Invalid value for rxuptk: must be between 0 and 1.")
+  } else if (rxuptk > rxuptk_base) {
+    warning(paste0("Provided rxuptk should be below ", rxuptk_base, "."))
+  }
+
   rxcomp_base <- 0.8
 
   if (is.null(rxcomp)) {
@@ -74,9 +84,9 @@ tree <- function(bm, num, prop_htt, prop_mtt, prop_ett, sens, rxcomp, rxouts) {
     bind_rows(tibble(from = "root", to = "bms")) %>%
     bind_rows(tibble(from = "bms", to = c("htt", "mtt", "ett"))) %>%
     bind_rows(expand_grid(from = c("htt", "mtt", "ett"), to = c("6m", "4m", "2m"))) %>%
-    bind_rows(expand_grid(ttt = c("htt", "mtt", "ett"), dur = c("6m", "4m", "2m"), to = c("succ", "fail", "norx")) %>%
+    bind_rows(expand_grid(ttt = c("htt", "mtt", "ett"), dur = c("6m", "4m", "2m"), to = c("succ", "fail", "nocomp", "nouptk")) %>%
                 transmute(from = paste0(ttt, "_", dur), to)) %>%
-    mutate(bm = bm, prop_htt = prop_htt, prop_mtt = prop_mtt, prop_ett = prop_ett, sens = sens, rxcomp = rxcomp, .before = from) %>%
+    mutate(bm = bm, prop_htt = prop_htt, prop_mtt = prop_mtt, prop_ett = prop_ett, sens = sens, rxuptk = rxuptk, rxcomp = rxcomp, .before = from) %>%
     mutate(val = case_when(from == "root" & to == "bms" ~ 1,
                            from == "bms" & to == "htt" ~ prop_htt,
                            from == "bms" & to == "mtt" ~ prop_mtt,
@@ -122,12 +132,14 @@ tree <- function(bm, num, prop_htt, prop_mtt, prop_ett, sens, rxcomp, rxouts) {
                            bm == "BM.246" & from == "ett" & to == "4m" ~ (1 - sens) / 2,
                            bm == "BM.246" & from == "ett" & to == "2m" ~ sens,
                            # Treatment outcomes
-                           str_detect(from, "_6m$") & to == "succ" ~ (1 - rxouts[str_replace(from, "^([a-z]+)_([0-9]+)m$", "\\1_rx\\2")]) * rxcomp_base,
-                           str_detect(from, "_6m$") & to == "fail" ~ rxouts[str_replace(from, "^([a-z]+)_([0-9]+)m$", "\\1_rx\\2")] * rxcomp_base,
-                           str_detect(from, "_6m$") & to == "norx" ~ 1 - rxcomp_base,
-                           str_detect(from, "_(4|2)m$") & to == "succ" ~ (1 - rxouts[str_replace(from, "^([a-z]+)_([0-9]+)m$", "\\1_rx\\2")]) * rxcomp,
-                           str_detect(from, "_(4|2)m$") & to == "fail" ~ rxouts[str_replace(from, "^([a-z]+)_([0-9]+)m$", "\\1_rx\\2")] * rxcomp,
-                           str_detect(from, "_(4|2)m$") & to == "norx" ~ 1 - rxcomp))
+                           str_detect(from, "_6m$") & to == "succ" ~ (1 - rxouts[str_replace(from, "^([a-z]+)_([0-9]+)m$", "\\1_rx\\2")]) * rxcomp_base * rxuptk,
+                           str_detect(from, "_6m$") & to == "fail" ~ rxouts[str_replace(from, "^([a-z]+)_([0-9]+)m$", "\\1_rx\\2")] * rxcomp_base * rxuptk,
+                           str_detect(from, "_6m$") & to == "nocomp" ~ (1 - rxcomp_base) * rxuptk,
+                           str_detect(from, "_6m$") & to == "nouptk" ~ 1 - rxuptk,
+                           str_detect(from, "_(4|2)m$") & to == "succ" ~ (1 - rxouts[str_replace(from, "^([a-z]+)_([0-9]+)m$", "\\1_rx\\2")]) * rxcomp * rxuptk_base,
+                           str_detect(from, "_(4|2)m$") & to == "fail" ~ rxouts[str_replace(from, "^([a-z]+)_([0-9]+)m$", "\\1_rx\\2")] * rxcomp * rxuptk_base,
+                           str_detect(from, "_(4|2)m$") & to == "nocomp" ~ (1 - rxcomp) * rxuptk_base,
+                           str_detect(from, "_(4|2)m$") & to == "nouptk" ~ 1 - rxuptk_base))
 
   for (i in seq_len(nrow(prob))) {
     if (prob$from[i] == "root") {
