@@ -138,8 +138,10 @@ df <- dist %>%
 png(here("plots", "01_rlps_dists.png"), width = 9, height = 6, units = "in", res = 500)
 ggplot() +
   facet_wrap(~label) +
-  geom_line(data = df, aes(x = dur, y = val, colour = group), linewidth = 0.8) +
-  geom_ribbon(data = df, aes(x = dur, ymin = lo, ymax = hi, fill = group), alpha = 0.2) +
+  geom_line(data = filter(df, dur <= 2), aes(x = dur, y = val, colour = group), linewidth = 0.8, linetype = "dashed", alpha = 0.2, show.legend = FALSE) +
+  geom_ribbon(data = filter(df, dur <= 2), aes(x = dur, ymin = lo, ymax = hi, fill = group), alpha = 0.05, show.legend = FALSE) +
+  geom_line(data = filter(df, dur >= 2), aes(x = dur, y = val, colour = group), linewidth = 0.8) +
+  geom_ribbon(data = filter(df, dur >= 2), aes(x = dur, ymin = lo, ymax = hi, fill = group), alpha = 0.2) +
   scale_colour_manual(breaks = c("htt", "mtt", "ett"), values = c(htt = "#6A040F", mtt = "#DC2F02", ett = "#FAA307"),
                       labels = c(htt = "Harder-to-treat", mtt = "Moderately-harder-to-treat", ett = "Easier-to-treat")) +
   scale_fill_manual(breaks = c("htt", "mtt", "ett"), values = c(htt = "#6A040F", mtt = "#DC2F02", ett = "#FAA307"),
