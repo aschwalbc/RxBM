@@ -16,8 +16,9 @@ daly <- function(prob, daly_rx, daly_outs) {
   }
 
   prob %>%
-    filter((from %in% c("htt", "mtt", "ett") & to %in% names(daly_rx)) | to %in% names(daly_outs)) %>%
-    mutate(dalys = if_else(to %in% names(daly_rx), val * daly_rx[to], val * daly_outs[to])) %>%
+    filter(to %in% names(daly_outs)) %>%
+    mutate(dalys = val * daly_outs[to] +
+             if_else(to %in% c("succ", "fail", "nocomp"), val * daly_rx[str_extract(from, "(6m|4m|2m)$")], 0)) %>%
     pull(dalys) %>%
     sum()
 }
