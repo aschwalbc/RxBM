@@ -48,40 +48,83 @@ base <- map_dfr(bms, function(bm) {
          prp_fails = dif_fails / num_fails[bm == "NoBM.6"]) %>%
   select(bm, param, level, num_dalys, num_fails, dif_dalys, dif_fails, prp_dalys, prp_fails)
 export(base, here("data", "runs_base.Rdata"))
+rm(base, params_base, daly_rx_base, daly_outs_base)
 
-# 1.3 DALYs and treatment failures by component
-df <- map_dfr(bms, function(bm) {
-  prob <- tree(bm = bm, num = num, prop_htt = params_base$prop_htt, prop_mtt = params_base$prop_mtt, prop_ett = NULL,
-               sens = params_base$sens, rxuptk = NULL, rxcomp = params_base$rxcomp, rxouts = unlist(params_base[rxouts_names]))
+# 2. Uncertainty ======
+# 2.1 Sampled parameters
+daly_rx_unc <- import(here("data", "runs_daly_rx.Rdata"), trust = TRUE)
+daly_outs_unc <- import(here("data", "runs_daly_outs.Rdata"), trust = TRUE)
 
-  dalys <- prob %>%
-    filter(to %in% names(daly_outs_base)) %>%
-    mutate(daly_rx = if_else(to %in% c("succ", "fail", "nocomp"), val * daly_rx_base[str_extract(from, "(6m|4m|2m)$")], 0), # No medication DALYs for non-uptake
-           daly_outs = val * daly_outs_base[to]) %>%
-    summarise(across(c(daly_rx, daly_outs), sum)) %>%
-    pivot_longer(everything(), names_to = "component", values_to = "value") %>%
-    mutate(metric = "dalys")
+params_unc <- import(here("data", "runs_rlps.Rdata"), trust = TRUE) %>%
+  filter(dist_mtt == "0.45-0.55") %>%
+  inner_join(filter(import(here("data", "runs_sens.Rdata"), trust = TRUE), bmsens == "0.80-0.85"), by = "uid") %>%
+  inner_join(filter(import(here("data", "runs_rxcomp.Rdata"), trust = TRUE), bmrxcomp == "0.90-0.95"), by = "uid") %>%
+  inner_join(import(here("data", "runs_rxuptk.Rdata"), trust = TRUE), by = "uid") %>%
+  select(uid, prop_htt, prop_mtt, sens, rxuptk, rxcomp, all_of(rxouts_names)) %>%
+  mutate(across(all_of(rxouts_names), unname))
 
-  fails <- prob %>%
-    filter(to %in% c("fail", "nocomp", "nouptk")) %>%
-    group_by(component = to) %>%
-    summarise(value = sum(val), .groups = "drop") %>%
-    mutate(metric = "fails")
+# 2.2 Run uncertainty tree model (DALYs and unfavourable outcomes by component)
+df <- params_unc %>%
+  pmap_dfr(function(uid, prop_htt, prop_mtt, sens, rxuptk, rxcomp, ...) {
+    rxouts <- unlist(list(...)[rxouts_names])
+    daly_rx <- daly_rx_unc %>% filter(uid == !!uid) %>% select(-uid) %>% unlist() %>% set_names(~ str_remove(., "^daly_rx_"))
+    daly_outs <- daly_outs_unc %>% filter(uid == !!uid) %>% select(-uid) %>% unlist() %>% set_names(~ str_remove(., "^daly_outs_"))
+    map_dfr(bms, function(bm) {
+      prob <- tree(bm = bm, num = num, prop_htt = prop_htt, prop_mtt = prop_mtt, prop_ett = NULL,
+                   sens = sens, rxuptk = NULL, rxcomp = rxcomp, rxouts = rxouts)
 
-  bind_rows(dalys, fails) %>%
-    mutate(bm = bm, .before = 1)
-})
+      dalys <- prob %>%
+        filter(to %in% names(daly_outs)) %>%
+        mutate(daly_rx = if_else(to %in% c("succ", "fail", "nocomp"), val * daly_rx[str_extract(from, "(6m|4m|2m)$")], 0),
+               daly_outs = val * daly_outs[to]) %>%
+        summarise(across(c(daly_rx, daly_outs), sum)) %>%
+        pivot_longer(everything(), names_to = "component", values_to = "value") %>%
+        mutate(metric = "dalys")
 
-# 1.4 Plots of model outputs
-# 1.4.1 Plot of DALYs and unfavourable outcomes by component
+      fails <- prob %>%
+        filter(to %in% c("fail", "nocomp", "nouptk")) %>%
+        group_by(component = to) %>%
+        summarise(value = sum(val), .groups = "drop") %>%
+        mutate(metric = "fails")
+
+      bind_rows(dalys, fails) %>%
+        mutate(uid = uid, bm = bm, .before = 1)
+    })
+  })
+
+# 2.3 Totals and differences vs no BM use counterfactual
+unc <- df %>%
+  group_by(uid, bm, metric) %>%
+  summarise(value = sum(value), .groups = "drop") %>%
+  pivot_wider(names_from = metric, names_prefix = "num_", values_from = value) %>%
+  group_by(uid) %>%
+  mutate(dif_dalys = num_dalys - num_dalys[bm == "NoBM.6"],
+         dif_fails = num_fails - num_fails[bm == "NoBM.6"],
+         prp_dalys = dif_dalys / num_dalys[bm == "NoBM.6"],
+         prp_fails = dif_fails / num_fails[bm == "NoBM.6"]) %>%
+  ungroup()
+export(unc, here("data", "runs_unc.Rdata"))
+
+# 2.4 Plots of model outputs
+# 2.4.1 Plot of DALYs and unfavourable outcomes by component
+tot <- unc %>%
+  select(uid, bm, dalys = num_dalys, fails = num_fails) %>%
+  pivot_longer(c(dalys, fails), names_to = "metric", values_to = "value") %>%
+  group_by(bm, metric) %>%
+  summarise(med = median(value), lo = quantile(value, 0.025), hi = quantile(value, 0.975), .groups = "drop")
+
 df <- df %>%
+  group_by(bm, metric, component) %>%
+  summarise(value = median(value), .groups = "drop") %>%
   mutate(bm = factor(bm, levels = bms),
          component = factor(component, levels = c("daly_rx", "daly_outs", "fail", "nocomp", "nouptk")))
+tot <- mutate(tot, bm = factor(bm, levels = bms))
 
 png(here("plots", "03_outs_all.png"), width = 10, height = 6, units = "in", res = 500)
 ggplot() +
   facet_wrap(~metric, scales = "free_y", labeller = labeller(metric = c(dalys = "DALYs", fails = "Unfavourable outcomes"))) +
   geom_col(data = df, aes(x = bm, y = value, fill = component)) +
+  geom_errorbar(data = tot, aes(x = bm, ymin = lo, ymax = hi), width = 0.2, colour = "#333333") +
   scale_fill_manual(values = c(daly_rx = "#006D77", daly_outs = "#83C5BE", fail = "#E29578", nocomp = "#FFB4A2", nouptk = "#FFDDD2"),
                     labels = c(daly_rx = "TB medication", daly_outs = "Treatment outcome",
                                fail = "Treatment failures", nocomp = "Non-completion", nouptk = "Non-uptake"), name = NULL) +
@@ -92,27 +135,30 @@ ggplot() +
   theme_light() +
   theme(text = element_text(family = "Open Sans"), legend.position = "bottom")
 dev.off()
-rm(df)
+rm(df, tot)
 
-# 1.4.2 Plot of numeric difference vs no BM use counterfactual
-comp <- base %>%
+# 2.4.2 Plot of numeric difference vs no BM use counterfactual
+comp <- unc %>%
   filter(bm != "NoBM.6") %>%
-  select(bm, dalys = dif_dalys, fails = dif_fails) %>%
+  select(uid, bm, dalys = dif_dalys, fails = dif_fails) %>%
   pivot_longer(cols = c(dalys, fails), names_to = "metric", values_to = "value") %>%
+  group_by(bm, metric) %>%
+  summarise(med = median(value), lo = quantile(value, 0.025), hi = quantile(value, 0.975), .groups = "drop") %>%
   mutate(bm = factor(bm, levels = bms[bms != "NoBM.6"])) %>%
   group_by(metric) %>%
-  mutate(lim = max(abs(value))) %>%
+  mutate(lim = max(abs(c(lo, hi)))) %>%
   ungroup() %>%
   bind_rows(distinct(., metric, lim) %>%
               crossing(sign = c(1, -1)) %>%
-              mutate(bm = NA, value = lim * sign)) %>%
+              mutate(bm = NA, med = lim * sign)) %>%
   select(-lim, -sign)
 
 png(here("plots", "03_outs_difnum.png"), width = 8, height = 5, units = "in", res = 500)
-ggplot(filter(comp, !is.na(bm)), aes(x = bm, y = value, fill = metric)) +
+ggplot(filter(comp, !is.na(bm)), aes(x = bm, y = med, fill = metric)) +
   facet_wrap(~metric, scales = "free_y", labeller = labeller(metric = c(dalys = "DALYs", fails = "Unfavourable outcomes"))) +
-  geom_blank(data = filter(comp, is.na(bm)), inherit.aes = FALSE, aes(y = value)) +
+  geom_blank(data = filter(comp, is.na(bm)), inherit.aes = FALSE, aes(y = med)) +
   geom_col() +
+  geom_errorbar(aes(ymin = lo, ymax = hi), width = 0.2, colour = "#333333") +
   geom_hline(yintercept = 0, linetype = "dashed", colour = "#333333") +
   scale_fill_manual(values = c(dalys = "#006D77", fails = "#E29578"), guide = "none") +
   scale_y_continuous(breaks = scales::breaks_pretty(),
@@ -124,17 +170,20 @@ ggplot(filter(comp, !is.na(bm)), aes(x = bm, y = value, fill = metric)) +
 dev.off()
 rm(comp)
 
-# 1.4.3 Plot of proportional difference vs no BM use counterfactual
-comp <- base %>%
+# 2.4.3 Plot of proportional difference vs no BM use counterfactual
+comp <- unc %>%
   filter(bm != "NoBM.6") %>%
-  select(bm, dalys = prp_dalys, fails = prp_fails) %>%
+  select(uid, bm, dalys = prp_dalys, fails = prp_fails) %>%
   pivot_longer(cols = c(dalys, fails), names_to = "metric", values_to = "value") %>%
+  group_by(bm, metric) %>%
+  summarise(med = median(value), lo = quantile(value, 0.025), hi = quantile(value, 0.975), .groups = "drop") %>%
   mutate(bm = factor(bm, levels = bms[bms != "NoBM.6"]))
 
 png(here("plots", "03_outs_difprp.png"), width = 8, height = 5, units = "in", res = 500)
-ggplot(comp, aes(x = bm, y = value, fill = metric)) +
+ggplot(comp, aes(x = bm, y = med, fill = metric)) +
   facet_wrap(~metric, labeller = labeller(metric = c(dalys = "DALYs", fails = "Unfavourable outcomes"))) +
   geom_col() +
+  geom_errorbar(aes(ymin = lo, ymax = hi), width = 0.2, colour = "#333333") +
   geom_hline(yintercept = 0, linetype = "dashed", colour = "#333333") +
   scale_fill_manual(values = c(dalys = "#006D77", fails = "#E29578"), guide = "none") +
   scale_y_continuous(breaks = scales::breaks_pretty(), labels = scales::label_percent(),
