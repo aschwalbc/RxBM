@@ -30,7 +30,7 @@ rxouts_names <- c("htt_rx6", "htt_rx4", "htt_rx2", "mtt_rx6", "mtt_rx4", "mtt_rx
 rxouts_base <- import(here("data", "runs_rlps_base.Rdata"), trust = TRUE)
 daly_rx_base <- unlist(import(here("data", "runs_daly_rx_base.Rdata"), trust = TRUE))
 daly_outs_base <- unlist(import(here("data", "runs_daly_outs_base.Rdata"), trust = TRUE))
-params_base <- c(list(prop_htt = 0.23, prop_mtt = 0.53, sens = 0.80, rxcomp = 0.90), as.list(rxouts_base))
+params_base <- c(list(prop_htt = 0.23, prop_mtt = 0.53, sens = 0.80, rxuptk = NULL, rxcomp = 0.90), as.list(rxouts_base))
 daly_rx_range <- import(here("data", "runs_daly_rx_range.Rdata"), trust = TRUE)
 daly_outs_range <- import(here("data", "runs_daly_outs_range.Rdata"), trust = TRUE)
 
@@ -38,6 +38,7 @@ base <- import(here("data", "runs_base.Rdata"), trust = TRUE) %>%
   select(bm, param, level, dalys = num_dalys, fails = num_fails)
 
 trnd_range <- list(sens = c(lo = 0.50, hi = 1.00),
+                   rxuptk = c(lo = 0.95, hi = 1.00),
                    rxcomp = c(lo = 0.80, hi = 1.00),
                    prop_mtt = c(lo = 0.05, hi = 0.75),
                    daly_rx = list(lo = unlist(select(filter(daly_rx_range, level == "lo"), -level)),
@@ -63,11 +64,11 @@ trnd <- map_dfr(bms, function(bm) {
       }
 
       prob <- tree(bm = bm, num = num, prop_htt = pt$prop_htt, prop_mtt = pt$prop_mtt, prop_ett = NULL,
-                   sens = pt$sens, rxcomp = pt$rxcomp, rxouts = unlist(pt[rxouts_names]))
+                   sens = pt$sens, rxuptk = pt$rxuptk, rxcomp = pt$rxcomp, rxouts = unlist(pt[rxouts_names]))
 
       tibble(bm = bm, param = param, level = level,
              dalys = daly(prob, daly_rx, daly_outs),
-             fails = prob %>% filter(to %in% c("fail", "norx")) %>% pull(val) %>% sum())
+             fails = prob %>% filter(to %in% c("fail", "nocomp", "nouptk")) %>% pull(val) %>% sum())
     })
   })
 })
@@ -87,12 +88,13 @@ trnd_daly <- trnd %>%
 trnd_fail <- trnd %>%
   filter(param != "base") %>%
   select(bm, param, level, val = fails) %>%
-  mutate(val = val / num) %>%
-  mutate(vs_nobm = val - trnd$fails[trnd$bm == "NoBM.6" & trnd$param == "base"] / num) %>%
-  mutate(vs_base = val - setNames(trnd$fails[trnd$param == "base"], trnd$bm[trnd$param == "base"])[bm] / num)
+  mutate(vs_nobm = (val - trnd$fails[trnd$bm == "NoBM.6" & trnd$param == "base"]) /
+           trnd$fails[trnd$bm == "NoBM.6" & trnd$param == "base"]) %>%
+  mutate(vs_base = (val - setNames(trnd$fails[trnd$param == "base"], trnd$bm[trnd$param == "base"])[bm]) /
+           setNames(trnd$fails[trnd$param == "base"], trnd$bm[trnd$param == "base"])[bm])
 
 # 1.4 Tornado plots
-param_names <- c(sens = "BM sensitivity", rxcomp = "Treatment uptake", prop_mtt = "MTT distribution",
+param_names <- c(sens = "BM sensitivity", rxuptk = "Treatment uptake", rxcomp = "Treatment completion", prop_mtt = "MTT distribution",
                  daly_rx = "Treatment DALYs", daly_outs = "Outcome DALYs")
 
 param_labs <- imap_chr(trnd_range, function(rng, param) {
