@@ -135,6 +135,33 @@ df <- dist %>%
   group_by(label, dur, group) %>%
   summarise(val = median(fit), lo = quantile(fit, 0.025), hi = quantile(fit, 0.975), .groups = "drop")
 
+trunc <- tibble(group = c("ett", "mtt", "htt"), rlps = c(10, 31, 24), pop = c(147, 161, 68)) %>% # TRUNCATE
+  mutate(val = rlps / pop) %>%
+  mutate(se = sqrt(val * (1 - val) / pop)) %>%
+  mutate(lo = pmax(val - 1.96 * se, 0), hi = pmin(val + 1.96 * se, 1)) %>%
+  select(group, val, lo, hi)
+
+png(here("plots", "01_rlps_dist.png"), width = 8, height = 6, units = "in", res = 500)
+ggplot() +
+  geom_line(data = filter(df, dur <= 2, label == "HTT = 15-25%; MTT = 55-65%; ETT = 10-30%"), aes(x = dur, y = val, colour = group), linewidth = 0.8, linetype = "dashed", alpha = 0.2, show.legend = FALSE) +
+  geom_ribbon(data = filter(df, dur <= 2, label == "HTT = 15-25%; MTT = 55-65%; ETT = 10-30%"), aes(x = dur, ymin = lo, ymax = hi, fill = group), alpha = 0.05, show.legend = FALSE) +
+  geom_line(data = filter(df, dur >= 2, label == "HTT = 15-25%; MTT = 55-65%; ETT = 10-30%"), aes(x = dur, y = val, colour = group), linewidth = 0.8) +
+  geom_ribbon(data = filter(df, dur >= 2, label == "HTT = 15-25%; MTT = 55-65%; ETT = 10-30%"), aes(x = dur, ymin = lo, ymax = hi, fill = group), alpha = 0.2) +
+  geom_errorbar(data = trunc, aes(x = 2, ymin = lo, ymax = hi, colour = group), width = 0.1, show.legend = FALSE) +
+  geom_point(data = trunc, aes(x = 2, y = val, colour = group), size = 2, show.legend = FALSE) +
+  scale_colour_manual(breaks = c("htt", "mtt", "ett"), values = c(htt = "#6A040F", mtt = "#DC2F02", ett = "#FAA307"),
+                      labels = c(htt = "Harder-to-treat", mtt = "Moderately-harder-to-treat", ett = "Easier-to-treat")) +
+  scale_fill_manual(breaks = c("htt", "mtt", "ett"), values = c(htt = "#6A040F", mtt = "#DC2F02", ett = "#FAA307"),
+                    labels = c(htt = "Harder-to-treat", mtt = "Moderately-harder-to-treat", ett = "Easier-to-treat")) +
+  scale_y_continuous(labels = scales::percent_format(accuracy = 1), breaks = seq(0, 1, 0.1), limits = c(0, 1), expand = expansion(mult = c(0.01, 0.01))) +
+  scale_x_continuous(breaks = seq(0, 6, 1), expand = expansion(mult = c(0.01, 0.01))) +
+  coord_cartesian(ylim = c(0, 1), xlim = c(0, 6)) +
+  labs(x = "Treatment duration (months)", y = "Relapse (%)", colour = "Treatment-need group", fill = "Treatment-need group",
+       subtitle = "Treatment-need group distribution: HTT = 15-25%; MTT = 55-65%; ETT = 10-30%") +
+  theme_light() +
+  theme(text = element_text(family = "Open Sans"), legend.position = "bottom")
+dev.off()
+
 png(here("plots", "01_rlps_dists.png"), width = 9, height = 6, units = "in", res = 500)
 ggplot() +
   facet_wrap(~label) +
