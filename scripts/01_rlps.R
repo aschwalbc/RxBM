@@ -67,8 +67,8 @@ rm(df, fit_df)
 source(here("scripts", "func", "00_rxneeds.R"))
 
 # 3.2 Exploratory curves for each treatment-need group
-prop_htt <- 0.23 # Chang et al. 2024
-prop_mtt <- 0.53 # Chang et al. 2024
+prop_htt <- 0.233 # Chang et al. 2024
+prop_mtt <- 0.522 # Chang et al. 2024
 groups <- rxneeds(fit, prop_htt, prop_mtt)
 export(groups$outcomes, here("data", "runs_rlps_base.Rdata"))
 rm(prop_htt, prop_mtt)
