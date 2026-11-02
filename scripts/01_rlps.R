@@ -98,6 +98,34 @@ ggplot() +
 dev.off()
 rm(groups, trunc)
 
+# 3.3 Relapse probabilities from S31 (UCSF data)
+s31 <- import(here("data", "rlpscurve_ucsf.csv")) %>%
+  select(dur = Tx_dur, group = RISK_GROUP, site = SITE_NAME, starts_with("relapse")) %>%
+  filter(site == "All") %>%
+  select(-site) %>%
+  rename(val = relapse_med, lo = relapse_low, hi = relapse_high) %>%
+  mutate(group = case_when(group == "Low risk" ~ "ett", group == "Moderate risk" ~ "mtt", group == "High risk" ~ "htt"))
+
+png(here("plots", "01_rlps_groups_s31.png"), width = 8, height = 6, units = "in", res = 500)
+ggplot() +
+  geom_line(data = filter(s31, dur <= 60), aes(x = dur / 30, y = val, colour = group), linewidth = 0.8, linetype = "dashed", alpha = 0.2, show.legend = FALSE) +
+  geom_ribbon(data = filter(s31, dur <= 60), aes(x = dur / 30, ymin = lo, ymax = hi, fill = group), alpha = 0.05, show.legend = FALSE) +
+  geom_line(data = filter(s31, dur >= 60), aes(x = dur / 30, y = val, colour = group), linewidth = 0.8) +
+  geom_ribbon(data = filter(s31, dur >= 60), aes(x = dur / 30, ymin = lo, ymax = hi, fill = group), alpha = 0.2) +
+  scale_colour_manual(breaks = c("htt", "mtt", "ett"), values = c(htt = "#6A040F", mtt = "#DC2F02", ett = "#FAA307"),
+                      labels = c(htt = "Harder-to-treat", mtt = "Moderately-harder-to-treat", ett = "Easier-to-treat")) +
+  scale_fill_manual(breaks = c("htt", "mtt", "ett"), values = c(htt = "#6A040F", mtt = "#DC2F02", ett = "#FAA307"),
+                    labels = c(htt = "Harder-to-treat", mtt = "Moderately-harder-to-treat", ett = "Easier-to-treat")) +
+  scale_y_continuous(labels = scales::percent_format(accuracy = 1), breaks = seq(0, 1, 0.1), expand = expansion(mult = c(0.01, 0.01))) +
+  scale_x_continuous(breaks = seq(0, 6, 1), expand = expansion(mult = c(0.01, 0.01))) +
+  coord_cartesian(ylim = c(0, 1), xlim = c(0, 6)) +
+  labs(x = "Treatment duration (months)", y = "Relapse (%)", colour = "Treatment-need group", fill = "Treatment-need group",
+       subtitle = paste0("Treatment-need group distribution: HTT = 23.3%; MTT = 52.2%; ETT = 24.5%")) +
+  theme_light() +
+  theme(text = element_text(family = "Open Sans"), legend.position = "bottom")
+dev.off()
+rm(s31)
+
 # 4. Treatment-need distribution =======
 # 4.1 Random draws of treatment-need distribution
 runs <- 100
