@@ -67,7 +67,7 @@ rm(df, fit_df)
 source(here("scripts", "func", "00_rxneeds.R"))
 
 # 3.2 Exploratory curves for each treatment-need group
-prop_htt <- 0.233 # Chang et al. 2024
+prop_htt <- 0.244 # Chang et al. 2024
 prop_mtt <- 0.522 # Chang et al. 2024
 groups <- rxneeds(fit, prop_htt, prop_mtt)
 export(groups$outcomes, here("data", "runs_rlps_base.Rdata"))
@@ -120,7 +120,7 @@ ggplot() +
   scale_x_continuous(breaks = seq(0, 6, 1), expand = expansion(mult = c(0.01, 0.01))) +
   coord_cartesian(ylim = c(0, 1), xlim = c(0, 6)) +
   labs(x = "Treatment duration (months)", y = "Relapse (%)", colour = "Treatment-need group", fill = "Treatment-need group",
-       subtitle = paste0("Treatment-need group distribution: HTT = 23.3%; MTT = 52.2%; ETT = 24.5%")) +
+       subtitle = paste0("Treatment-need group distribution: HTT = 24.4%; MTT = 52.2%; ETT = 23.3%")) +
   theme_light() +
   theme(text = element_text(family = "Open Sans"), legend.position = "bottom")
 dev.off()
@@ -131,6 +131,15 @@ rm(s31)
 runs <- 100
 uids <- replicate(runs, paste0(sample(LETTERS, 12, replace = TRUE), collapse = ""))
 
+dist_ucsf <- import(here("data", "dist_ucsf.csv")) %>%
+  crossing(uid = uids) %>%
+  mutate(prop = runif(n(), min = lo, max = hi)) %>%
+  select(uid, group, prop) %>%
+  pivot_wider(names_from = group, values_from = prop, names_prefix = "prop_") %>%
+  mutate(total = prop_htt + prop_mtt + prop_ett, across(c(prop_htt, prop_mtt, prop_ett), ~ .x / total)) %>%
+  select(uid, prop_htt, prop_mtt, prop_ett)
+export(dist_ucsf, here("data", "runs_dist_ucsf.Rdata"))
+
 dist_base <- tibble(uid = uids, prop_htt = runif(runs, min = 0.15, max = 0.25), prop_mtt = runif(runs, min = 0.05, max = 0.15))
 
 dist <- dist_base %>%
@@ -140,7 +149,7 @@ dist <- dist_base %>%
   select(uid, dist_mtt, prop_htt, prop_mtt) %>%
   arrange(dist_mtt)
 export(dist, here("data", "runs_dist.Rdata"))
-rm(dist_base, uids, runs)
+rm(dist_ucsf, dist_base, uids, runs)
 
 # 4.2 Relapse probabilities by treatment duration and treatment-need distribution
 rlps <- dist %>%
