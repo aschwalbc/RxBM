@@ -22,15 +22,17 @@ source(here("scripts", "func", "00_tree.R"))
 source(here("scripts", "func", "00_daly.R"))
 
 num <- 1000
+run <- "fit" # CHANGE HERE TO "fit" OR "ucsf"
+sfx <- if (run == "ucsf") "_ucsf" else ""
 bms <- c("NoBM.6", "BM.2.6", "BM..46", "BM.246")
 
 # 1. Baseline run ======
 # 1.1 Point estimates
 rxouts_names <- c("htt_rx6", "htt_rx4", "htt_rx2", "mtt_rx6", "mtt_rx4", "mtt_rx2", "ett_rx6", "ett_rx4", "ett_rx2")
-rxouts_base <- import(here("data", "runs_rlps_base.Rdata"), trust = TRUE)
+rxouts_base <- import(here("data", paste0("runs_rlps_base", sfx, ".Rdata")), trust = TRUE)
 daly_rx_base <- unlist(import(here("data", "runs_daly_rx_base.Rdata"), trust = TRUE))
 daly_outs_base <- unlist(import(here("data", "runs_daly_outs_base.Rdata"), trust = TRUE))
-params_base <- c(list(prop_htt = 0.23, prop_mtt = 0.53, sens = 0.80, rxcomp = 0.90), as.list(rxouts_base))
+params_base <- c(list(prop_htt = 0.244, prop_mtt = 0.522, sens = 0.80, rxcomp = 0.90), as.list(rxouts_base))
 rm(rxouts_base)
 
 # 1.2 Run baseline point-estimate tree model
@@ -47,7 +49,7 @@ base <- map_dfr(bms, function(bm) {
          prp_dalys = dif_dalys / num_dalys[bm == "NoBM.6"],
          prp_fails = dif_fails / num_fails[bm == "NoBM.6"]) %>%
   select(bm, param, level, num_dalys, num_fails, dif_dalys, dif_fails, prp_dalys, prp_fails)
-export(base, here("data", "runs_base.Rdata"))
+export(base, here("data", paste0("runs_base", sfx, ".Rdata")))
 rm(base, params_base, daly_rx_base, daly_outs_base)
 
 # 2. Uncertainty ======
@@ -55,8 +57,8 @@ rm(base, params_base, daly_rx_base, daly_outs_base)
 daly_rx_unc <- import(here("data", "runs_daly_rx.Rdata"), trust = TRUE)
 daly_outs_unc <- import(here("data", "runs_daly_outs.Rdata"), trust = TRUE)
 
-params_unc <- import(here("data", "runs_rlps.Rdata"), trust = TRUE) %>%
-  filter(dist_mtt == "0.45-0.55") %>%
+params_unc <- import(here("data", paste0("runs_rlps", sfx, ".Rdata")), trust = TRUE) %>%
+  filter(if (run == "ucsf") TRUE else dist_mtt == "0.45-0.55") %>%
   inner_join(filter(import(here("data", "runs_sens.Rdata"), trust = TRUE), bmsens == "0.80-0.85"), by = "uid") %>%
   inner_join(filter(import(here("data", "runs_rxcomp.Rdata"), trust = TRUE), bmrxcomp == "0.90-0.95"), by = "uid") %>%
   inner_join(import(here("data", "runs_rxuptk.Rdata"), trust = TRUE), by = "uid") %>%
@@ -103,7 +105,7 @@ unc <- df %>%
          prp_dalys = dif_dalys / num_dalys[bm == "NoBM.6"],
          prp_fails = dif_fails / num_fails[bm == "NoBM.6"]) %>%
   ungroup()
-export(unc, here("data", "runs_unc.Rdata"))
+export(unc, here("data", paste0("runs_unc", sfx, ".Rdata")))
 
 # 2.4 Plots of model outputs
 # 2.4.1 Plot of DALYs and unfavourable outcomes by component
@@ -120,7 +122,7 @@ df <- df %>%
          component = factor(component, levels = c("daly_rx", "daly_outs", "fail", "nocomp", "nouptk")))
 tot <- mutate(tot, bm = factor(bm, levels = bms))
 
-png(here("plots", "03_outs_all.png"), width = 10, height = 6, units = "in", res = 500)
+png(here("plots", paste0("03_outs_all", sfx, ".png")), width = 10, height = 6, units = "in", res = 500)
 ggplot() +
   facet_wrap(~metric, scales = "free_y", labeller = labeller(metric = c(dalys = "DALYs", fails = "Unfavourable outcomes"))) +
   geom_col(data = df, aes(x = bm, y = value, fill = component)) +
@@ -153,7 +155,7 @@ comp <- unc %>%
               mutate(bm = NA, med = lim * sign)) %>%
   select(-lim, -sign)
 
-png(here("plots", "03_outs_difnum.png"), width = 8, height = 5, units = "in", res = 500)
+png(here("plots", paste0("03_outs_difnum", sfx, ".png")), width = 8, height = 5, units = "in", res = 500)
 ggplot(filter(comp, !is.na(bm)), aes(x = bm, y = med, fill = metric)) +
   facet_wrap(~metric, scales = "free_y", labeller = labeller(metric = c(dalys = "DALYs", fails = "Unfavourable outcomes"))) +
   geom_blank(data = filter(comp, is.na(bm)), inherit.aes = FALSE, aes(y = med)) +
@@ -179,7 +181,7 @@ comp <- unc %>%
   summarise(med = median(value), lo = quantile(value, 0.025), hi = quantile(value, 0.975), .groups = "drop") %>%
   mutate(bm = factor(bm, levels = bms[bms != "NoBM.6"]))
 
-png(here("plots", "03_outs_difprp.png"), width = 8, height = 5, units = "in", res = 500)
+png(here("plots", paste0("03_outs_difprp", sfx, ".png")), width = 8, height = 5, units = "in", res = 500)
 ggplot(comp, aes(x = bm, y = med, fill = metric)) +
   facet_wrap(~metric, labeller = labeller(metric = c(dalys = "DALYs", fails = "Unfavourable outcomes"))) +
   geom_col() +
