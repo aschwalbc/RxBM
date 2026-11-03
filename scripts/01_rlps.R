@@ -149,7 +149,7 @@ dist <- dist_base %>%
   select(uid, dist_mtt, prop_htt, prop_mtt) %>%
   arrange(dist_mtt)
 export(dist, here("data", "runs_dist.Rdata"))
-rm(dist_ucsf, dist_base, uids, runs)
+rm(dist_base)
 
 # 4.2 Relapse probabilities by treatment duration and treatment-need distribution
 rlps <- dist %>%
@@ -159,6 +159,22 @@ rlps <- dist %>%
   }) %>%
   select(uid, dist_mtt, prop_htt, prop_mtt, everything())
 export(rlps, here("data", "runs_rlps.Rdata"))
+
+rlps_ucsf <- import(here("data", "rlps_ucsf.csv")) %>%
+  crossing(tibble(uid = uids, u = runif(runs))) %>%
+  mutate(rlps = if_else(u < 0.5, lo + (val - lo) * u / 0.5, val + (hi - val) * (u - 0.5) / 0.5)) %>%
+  select(uid, group, dur, rlps) %>%
+  pivot_wider(names_from = c(group, dur), values_from = rlps) %>%
+  inner_join(dist_ucsf, by = "uid") %>%
+  select(uid, prop_htt, prop_mtt, all_of(c("htt_rx6", "htt_rx4", "htt_rx2", "mtt_rx6", "mtt_rx4", "mtt_rx2", "ett_rx6", "ett_rx4", "ett_rx2")))
+export(rlps_ucsf, here("data", "runs_rlps_ucsf.Rdata"))
+
+rlps_base_ucsf <- import(here("data", "rlps_ucsf.csv")) %>%
+  mutate(outs = paste0(group, "_", dur)) %>%
+  select(outs, val) %>%
+  pivot_wider(names_from = outs, values_from = val) %>%
+  select(htt_rx6, htt_rx4, htt_rx2, mtt_rx6, mtt_rx4, mtt_rx2, ett_rx6, ett_rx4, ett_rx2)
+export(rlps_base_ucsf, here("data", "runs_rlps_base_ucsf.Rdata"))
 
 # 4.3 Exploratory curves per MTT distribution bracket
 df <- dist %>%
