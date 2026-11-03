@@ -24,6 +24,7 @@ source(here("scripts", "func", "00_daly.R"))
 num <- 1000
 run <- "fit" # CHANGE HERE TO "fit" OR "ucsf"
 sfx <- if (run == "ucsf") "_ucsf" else ""
+tag <- if (run == "ucsf") "[Data]" else "[Fit]"
 bms <- c("NoBM.6", "BM.2.6", "BM..46", "BM.246")
 
 # 1. Baseline run ======
@@ -65,7 +66,7 @@ params_unc <- import(here("data", paste0("runs_rlps", sfx, ".Rdata")), trust = T
   select(uid, prop_htt, prop_mtt, sens, rxuptk, rxcomp, all_of(rxouts_names)) %>%
   mutate(across(all_of(rxouts_names), unname))
 
-# 2.2 Run uncertainty tree model (DALYs and unfavourable outcomes by component)
+# 2.2 Run uncertainty tree model (DALYs, unfavourable outcomes, and relapses by component)
 df <- params_unc %>%
   pmap_dfr(function(uid, prop_htt, prop_mtt, sens, rxuptk, rxcomp, ...) {
     rxouts <- unlist(list(...)[rxouts_names])
@@ -89,7 +90,15 @@ df <- params_unc %>%
         summarise(value = sum(val), .groups = "drop") %>%
         mutate(metric = "fails")
 
-      bind_rows(dalys, fails) %>%
+      rlps <- fails %>%
+        filter(component == "fail") %>%
+        mutate(metric = "rlps")
+
+      ncomp <- fails %>%
+        filter(component == "nocomp") %>%
+        mutate(metric = "ncomp")
+
+      bind_rows(dalys, fails, rlps, ncomp) %>%
         mutate(uid = uid, bm = bm, .before = 1)
     })
   })
@@ -102,16 +111,24 @@ unc <- df %>%
   group_by(uid) %>%
   mutate(dif_dalys = num_dalys - num_dalys[bm == "NoBM.6"],
          dif_fails = num_fails - num_fails[bm == "NoBM.6"],
+         dif_rlps = num_rlps - num_rlps[bm == "NoBM.6"],
+         dif_ncomp = num_ncomp - num_ncomp[bm == "NoBM.6"],
          prp_dalys = dif_dalys / num_dalys[bm == "NoBM.6"],
-         prp_fails = dif_fails / num_fails[bm == "NoBM.6"]) %>%
+         prp_fails = dif_fails / num_fails[bm == "NoBM.6"],
+         prp_rlps = dif_rlps / num_rlps[bm == "NoBM.6"],
+         prp_ncomp = dif_ncomp / num_ncomp[bm == "NoBM.6"]) %>%
   ungroup()
 export(unc, here("data", paste0("runs_unc", sfx, ".Rdata")))
 
 # 2.4 Plots of model outputs
-# 2.4.1 Plot of DALYs and unfavourable outcomes by component
+metric_labs <- c(dalys = "DALYs", fails = "unfavourable outcomes", rlps = "relapses", ncomp = "non-completions")
+metric_file <- c(dalys = "dalys", fails = "unfav", rlps = "rlps", ncomp = "ncomp")
+metric_cols <- c(dalys = "#006D77", fails = "#E29578", rlps = "#E29578", ncomp = "#FFB4A2")
+
+# 2.4.1 Plots of absolute numbers by component
 tot <- unc %>%
-  select(uid, bm, dalys = num_dalys, fails = num_fails) %>%
-  pivot_longer(c(dalys, fails), names_to = "metric", values_to = "value") %>%
+  select(uid, bm, dalys = num_dalys, fails = num_fails, rlps = num_rlps, ncomp = num_ncomp) %>%
+  pivot_longer(c(dalys, fails, rlps, ncomp), names_to = "metric", values_to = "value") %>%
   group_by(bm, metric) %>%
   summarise(med = median(value), lo = quantile(value, 0.025), hi = quantile(value, 0.975), .groups = "drop")
 
@@ -121,74 +138,78 @@ df <- df %>%
   mutate(bm = factor(bm, levels = bms),
          component = factor(component, levels = c("daly_rx", "daly_outs", "fail", "nocomp", "nouptk")))
 tot <- mutate(tot, bm = factor(bm, levels = bms))
-lims <- tibble(metric = c("dalys", "fails"), value = c(13000, 400))
+lims <- list(dalys = c(0, 13000), fails = c(0, 400), rlps = c(0, 200), ncomp = c(0, 200))
 
-png(here("plots", paste0("03_outs_all", sfx, ".png")), width = 10, height = 6, units = "in", res = 500)
-ggplot() +
-  facet_wrap(~metric, scales = "free_y", labeller = labeller(metric = c(dalys = "DALYs", fails = "Unfavourable outcomes"))) +
-  geom_blank(data = lims, aes(y = value)) +
-  geom_col(data = df, aes(x = bm, y = value, fill = component)) +
-  geom_errorbar(data = tot, aes(x = bm, ymin = lo, ymax = hi), width = 0.2, colour = "#333333") +
-  scale_fill_manual(values = c(daly_rx = "#006D77", daly_outs = "#83C5BE", fail = "#E29578", nocomp = "#FFB4A2", nouptk = "#FFDDD2"),
-                    labels = c(daly_rx = "TB medication", daly_outs = "Treatment outcome",
-                               fail = "Treatment failures", nocomp = "Non-completion", nouptk = "Non-uptake"), name = NULL) +
-  scale_y_continuous(breaks = function(x) if (x[2] > 1000) scales::breaks_width(1000)(x) else scales::breaks_width(50)(x),
-                     labels = function(x) if (max(x, na.rm = TRUE) >= 1000) scales::label_number(scale = 1e-3, suffix = "K")(x) else x,
-                     expand = expansion(mult = c(0.01, 0.05))) +
-  labs(x = NULL, y = NULL, subtitle = "DALYs and unfavourable outcomes across BM strategies") +
-  theme_light() +
-  theme(text = element_text(family = "Open Sans"), legend.position = "bottom")
-dev.off()
+for (m in names(metric_labs)) {
+  png(here("plots", paste0("03_", metric_file[m], "_num", sfx, ".png")), width = 6, height = 5, units = "in", res = 500)
+  print(ggplot() +
+          geom_col(data = filter(df, metric == m), aes(x = bm, y = value, fill = component)) +
+          geom_errorbar(data = filter(tot, metric == m), aes(x = bm, ymin = lo, ymax = hi), width = 0.2, colour = "#333333") +
+          scale_fill_manual(values = c(daly_rx = "#006D77", daly_outs = "#83C5BE", fail = "#E29578", nocomp = "#FFB4A2", nouptk = "#FFDDD2"),
+                            labels = c(daly_rx = "TB medication", daly_outs = "Treatment outcome",
+                                       fail = "Relapses", nocomp = "Non-completion", nouptk = "Non-uptake"), name = NULL) +
+          scale_y_continuous(breaks = function(x) if (x[2] > 1000) scales::breaks_width(1000)(x) else scales::breaks_width(50)(x),
+                             labels = function(x) if (max(x, na.rm = TRUE) >= 1000) scales::label_number(scale = 1e-3, suffix = "K")(x) else x,
+                             expand = expansion(mult = c(0.01, 0.05))) +
+          coord_cartesian(ylim = lims[[m]]) +
+          labs(x = NULL, y = NULL, subtitle = paste("Number of", metric_labs[m], "across BM strategies", tag)) +
+          theme_light() +
+          theme(text = element_text(family = "Open Sans"), plot.subtitle = element_text(size = 10), legend.position = if (m %in% c("rlps", "ncomp")) "none" else "bottom"))
+  dev.off()
+}
 rm(df, tot, lims)
 
-# 2.4.2 Plot of numeric difference vs no BM use counterfactual
+# 2.4.2 Plots of numeric difference vs no BM use counterfactual
 comp <- unc %>%
   filter(bm != "NoBM.6") %>%
-  select(uid, bm, dalys = dif_dalys, fails = dif_fails) %>%
-  pivot_longer(cols = c(dalys, fails), names_to = "metric", values_to = "value") %>%
+  select(uid, bm, dalys = dif_dalys, fails = dif_fails, rlps = dif_rlps, ncomp = dif_ncomp) %>%
+  pivot_longer(cols = c(dalys, fails, rlps, ncomp), names_to = "metric", values_to = "value") %>%
   group_by(bm, metric) %>%
   summarise(med = median(value), lo = quantile(value, 0.025), hi = quantile(value, 0.975), .groups = "drop") %>%
   mutate(bm = factor(bm, levels = bms[bms != "NoBM.6"]))
-lims <- tibble(metric = c("dalys", "dalys", "fails", "fails"), med = c(-900, 900, -100, 100))
+lims <- list(dalys = c(-900, 900), fails = c(-100, 100), rlps = c(-100, 100), ncomp = c(-120, 120))
 
-png(here("plots", paste0("03_outs_difnum", sfx, ".png")), width = 8, height = 5, units = "in", res = 500)
-ggplot(comp, aes(x = bm, y = med, fill = metric)) +
-  facet_wrap(~metric, scales = "free_y", labeller = labeller(metric = c(dalys = "DALYs", fails = "Unfavourable outcomes"))) +
-  geom_blank(data = lims, inherit.aes = FALSE, aes(y = med)) +
-  geom_col() +
-  geom_errorbar(aes(ymin = lo, ymax = hi), width = 0.2, colour = "#333333") +
-  geom_hline(yintercept = 0, linetype = "dashed", colour = "#333333") +
-  scale_fill_manual(values = c(dalys = "#006D77", fails = "#E29578"), guide = "none") +
-  scale_y_continuous(breaks = scales::breaks_pretty(),
-                     labels = function(x) if (max(abs(x), na.rm = TRUE) >= 1000) scales::label_number(scale = 1e-3, suffix = "K")(x) else x,
-                     expand = expansion(mult = c(0.1, 0.1))) +
-  labs(x = NULL, y = NULL, subtitle = "Change in DALYs and unfavourable outcomes vs. no BM use counterfactual") +
-  theme_light() +
-  theme(text = element_text(family = "Open Sans"))
-dev.off()
+for (m in names(metric_labs)) {
+  png(here("plots", paste0("03_", metric_file[m], "_difnum", sfx, ".png")), width = 6, height = 5, units = "in", res = 500)
+  print(ggplot(filter(comp, metric == m), aes(x = bm, y = med, fill = metric)) +
+          geom_col() +
+          geom_errorbar(aes(ymin = lo, ymax = hi), width = 0.2, colour = "#333333") +
+          geom_hline(yintercept = 0, linetype = "dashed", colour = "#333333") +
+          scale_fill_manual(values = metric_cols, guide = "none") +
+          scale_y_continuous(breaks = scales::breaks_pretty(),
+                             labels = function(x) if (max(abs(x), na.rm = TRUE) >= 1000) scales::label_number(scale = 1e-3, suffix = "K")(x) else x,
+                             expand = expansion(mult = c(0.1, 0.1))) +
+          coord_cartesian(ylim = lims[[m]]) +
+          labs(x = NULL, y = NULL, subtitle = paste("Change in", metric_labs[m], "vs. no BM use counterfactual", tag)) +
+          theme_light() +
+          theme(text = element_text(family = "Open Sans"), plot.subtitle = element_text(size = 10)))
+  dev.off()
+}
 rm(comp, lims)
 
-# 2.4.3 Plot of proportional difference vs no BM use counterfactual
+# 2.4.3 Plots of proportional difference vs no BM use counterfactual
 comp <- unc %>%
   filter(bm != "NoBM.6") %>%
-  select(uid, bm, dalys = prp_dalys, fails = prp_fails) %>%
-  pivot_longer(cols = c(dalys, fails), names_to = "metric", values_to = "value") %>%
+  select(uid, bm, dalys = prp_dalys, fails = prp_fails, rlps = prp_rlps, ncomp = prp_ncomp) %>%
+  pivot_longer(cols = c(dalys, fails, rlps, ncomp), names_to = "metric", values_to = "value") %>%
   group_by(bm, metric) %>%
   summarise(med = median(value), lo = quantile(value, 0.025), hi = quantile(value, 0.975), .groups = "drop") %>%
   mutate(bm = factor(bm, levels = bms[bms != "NoBM.6"]))
+lims <- list(dalys = c(-0.10, 0.05), fails = c(-0.35, 0.10), rlps = c(-0.50, 5), ncomp = c(-0.60, 0.10))
 
-png(here("plots", paste0("03_outs_difprp", sfx, ".png")), width = 8, height = 5, units = "in", res = 500)
-ggplot(comp, aes(x = bm, y = med, fill = metric)) +
-  facet_wrap(~metric, labeller = labeller(metric = c(dalys = "DALYs", fails = "Unfavourable outcomes"))) +
-  geom_col() +
-  geom_errorbar(aes(ymin = lo, ymax = hi), width = 0.2, colour = "#333333") +
-  geom_hline(yintercept = 0, linetype = "dashed", colour = "#333333") +
-  scale_fill_manual(values = c(dalys = "#006D77", fails = "#E29578"), guide = "none") +
-  scale_y_continuous(breaks = scales::breaks_pretty(), labels = scales::label_percent(),
-                     expand = expansion(mult = c(0.1, 0.1))) +
-  coord_cartesian(ylim = c(-0.35, 0.10)) +
-  labs(x = NULL, y = NULL, subtitle = "Proportional change in DALYs and unfavourable outcomes vs. no BM use counterfactual") +
-  theme_light() +
-  theme(text = element_text(family = "Open Sans"))
-dev.off()
-rm(comp)
+for (m in names(metric_labs)) {
+  png(here("plots", paste0("03_", metric_file[m], "_difprp", sfx, ".png")), width = 6, height = 5, units = "in", res = 500)
+  print(ggplot(filter(comp, metric == m), aes(x = bm, y = med, fill = metric)) +
+          geom_col() +
+          geom_errorbar(aes(ymin = lo, ymax = hi), width = 0.2, colour = "#333333") +
+          geom_hline(yintercept = 0, linetype = "dashed", colour = "#333333") +
+          scale_fill_manual(values = metric_cols, guide = "none") +
+          scale_y_continuous(breaks = scales::breaks_pretty(), labels = scales::label_percent(),
+                             expand = expansion(mult = c(0.1, 0.1))) +
+          coord_cartesian(ylim = lims[[m]]) +
+          labs(x = NULL, y = NULL, subtitle = paste("Proportional change in", metric_labs[m], "vs. no BM use counterfactual", tag)) +
+          theme_light() +
+          theme(text = element_text(family = "Open Sans"), plot.subtitle = element_text(size = 10)))
+  dev.off()
+}
+rm(comp, lims, metric_labs, metric_file, metric_cols, m)
