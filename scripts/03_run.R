@@ -121,23 +121,25 @@ df <- df %>%
   mutate(bm = factor(bm, levels = bms),
          component = factor(component, levels = c("daly_rx", "daly_outs", "fail", "nocomp", "nouptk")))
 tot <- mutate(tot, bm = factor(bm, levels = bms))
+lims <- tibble(metric = c("dalys", "fails"), value = c(13000, 400))
 
 png(here("plots", paste0("03_outs_all", sfx, ".png")), width = 10, height = 6, units = "in", res = 500)
 ggplot() +
   facet_wrap(~metric, scales = "free_y", labeller = labeller(metric = c(dalys = "DALYs", fails = "Unfavourable outcomes"))) +
+  geom_blank(data = lims, aes(y = value)) +
   geom_col(data = df, aes(x = bm, y = value, fill = component)) +
   geom_errorbar(data = tot, aes(x = bm, ymin = lo, ymax = hi), width = 0.2, colour = "#333333") +
   scale_fill_manual(values = c(daly_rx = "#006D77", daly_outs = "#83C5BE", fail = "#E29578", nocomp = "#FFB4A2", nouptk = "#FFDDD2"),
                     labels = c(daly_rx = "TB medication", daly_outs = "Treatment outcome",
                                fail = "Treatment failures", nocomp = "Non-completion", nouptk = "Non-uptake"), name = NULL) +
-  scale_y_continuous(breaks = function(x) if (x[2] > 1000) scales::breaks_width(1000)(x) else scales::breaks_width(20)(x),
+  scale_y_continuous(breaks = function(x) if (x[2] > 1000) scales::breaks_width(1000)(x) else scales::breaks_width(50)(x),
                      labels = function(x) if (max(x, na.rm = TRUE) >= 1000) scales::label_number(scale = 1e-3, suffix = "K")(x) else x,
                      expand = expansion(mult = c(0.01, 0.05))) +
   labs(x = NULL, y = NULL, subtitle = "DALYs and unfavourable outcomes across BM strategies") +
   theme_light() +
   theme(text = element_text(family = "Open Sans"), legend.position = "bottom")
 dev.off()
-rm(df, tot)
+rm(df, tot, lims)
 
 # 2.4.2 Plot of numeric difference vs no BM use counterfactual
 comp <- unc %>%
@@ -146,19 +148,13 @@ comp <- unc %>%
   pivot_longer(cols = c(dalys, fails), names_to = "metric", values_to = "value") %>%
   group_by(bm, metric) %>%
   summarise(med = median(value), lo = quantile(value, 0.025), hi = quantile(value, 0.975), .groups = "drop") %>%
-  mutate(bm = factor(bm, levels = bms[bms != "NoBM.6"])) %>%
-  group_by(metric) %>%
-  mutate(lim = max(abs(c(lo, hi)))) %>%
-  ungroup() %>%
-  bind_rows(distinct(., metric, lim) %>%
-              crossing(sign = c(1, -1)) %>%
-              mutate(bm = NA, med = lim * sign)) %>%
-  select(-lim, -sign)
+  mutate(bm = factor(bm, levels = bms[bms != "NoBM.6"]))
+lims <- tibble(metric = c("dalys", "dalys", "fails", "fails"), med = c(-900, 900, -100, 100))
 
 png(here("plots", paste0("03_outs_difnum", sfx, ".png")), width = 8, height = 5, units = "in", res = 500)
-ggplot(filter(comp, !is.na(bm)), aes(x = bm, y = med, fill = metric)) +
+ggplot(comp, aes(x = bm, y = med, fill = metric)) +
   facet_wrap(~metric, scales = "free_y", labeller = labeller(metric = c(dalys = "DALYs", fails = "Unfavourable outcomes"))) +
-  geom_blank(data = filter(comp, is.na(bm)), inherit.aes = FALSE, aes(y = med)) +
+  geom_blank(data = lims, inherit.aes = FALSE, aes(y = med)) +
   geom_col() +
   geom_errorbar(aes(ymin = lo, ymax = hi), width = 0.2, colour = "#333333") +
   geom_hline(yintercept = 0, linetype = "dashed", colour = "#333333") +
@@ -170,7 +166,7 @@ ggplot(filter(comp, !is.na(bm)), aes(x = bm, y = med, fill = metric)) +
   theme_light() +
   theme(text = element_text(family = "Open Sans"))
 dev.off()
-rm(comp)
+rm(comp, lims)
 
 # 2.4.3 Plot of proportional difference vs no BM use counterfactual
 comp <- unc %>%
@@ -190,6 +186,7 @@ ggplot(comp, aes(x = bm, y = med, fill = metric)) +
   scale_fill_manual(values = c(dalys = "#006D77", fails = "#E29578"), guide = "none") +
   scale_y_continuous(breaks = scales::breaks_pretty(), labels = scales::label_percent(),
                      expand = expansion(mult = c(0.1, 0.1))) +
+  coord_cartesian(ylim = c(-0.35, 0.10)) +
   labs(x = NULL, y = NULL, subtitle = "Proportional change in DALYs and unfavourable outcomes vs. no BM use counterfactual") +
   theme_light() +
   theme(text = element_text(family = "Open Sans"))
