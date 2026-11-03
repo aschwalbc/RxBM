@@ -123,7 +123,7 @@ export(unc, here("data", paste0("runs_unc", sfx, ".Rdata")))
 # 2.4 Plots of model outputs
 metric_labs <- c(dalys = "DALYs", fails = "unfavourable outcomes", rlps = "relapses", ncomp = "non-completions")
 metric_file <- c(dalys = "dalys", fails = "unfav", rlps = "rlps", ncomp = "ncomp")
-metric_cols <- c(dalys = "#006D77", fails = "#E29578", rlps = "#E29578", ncomp = "#FFB4A2")
+metric_cols <- c(dalys = "#006D77", fails = "#B5523B", rlps = "#E29578", ncomp = "#FFB4A2")
 
 # 2.4.1 Plots of absolute numbers by component
 tot <- unc %>%
