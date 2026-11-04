@@ -1,7 +1,7 @@
 #----------------------------------------------------------------#
 #  RxBM:                                                         #
-#  Script: 03_run.R                                              #
-#  Running decision tree model                                   #
+#  Script: 03_runcln.R                                           #
+#  Running decision tree model in a clinic-based scenario        #
 #  Code by Alvaro Schwalb (alvaro.schwalb@lshtm.ac.uk)           #
 #----------------------------------------------------------------#
 
@@ -50,7 +50,7 @@ base <- map_dfr(bms, function(bm) {
          prp_dalys = dif_dalys / num_dalys[bm == "NoBM.6"],
          prp_fails = dif_fails / num_fails[bm == "NoBM.6"]) %>%
   select(bm, param, level, num_dalys, num_fails, dif_dalys, dif_fails, prp_dalys, prp_fails)
-export(base, here("data", paste0("runs_base", sfx, ".Rdata")))
+export(base, here("data", paste0("runs_cln_base", sfx, ".Rdata")))
 rm(base, params_base, daly_rx_base, daly_outs_base)
 
 # 2. Uncertainty ======
@@ -118,7 +118,7 @@ unc <- df %>%
          prp_rlps = dif_rlps / num_rlps[bm == "NoBM.6"],
          prp_ncomp = dif_ncomp / num_ncomp[bm == "NoBM.6"]) %>%
   ungroup()
-export(unc, here("data", paste0("runs_unc", sfx, ".Rdata")))
+export(unc, here("data", paste0("runs_cln_unc", sfx, ".Rdata")))
 
 # 2.4 Plots of model outputs
 metric_labs <- c(dalys = "DALYs", fails = "unfavourable outcomes", rlps = "relapses", ncomp = "non-completions")
@@ -141,7 +141,7 @@ tot <- mutate(tot, bm = factor(bm, levels = bms))
 lims <- list(dalys = c(0, 13000), fails = c(0, 400), rlps = c(0, 200), ncomp = c(0, 200))
 
 for (m in names(metric_labs)) {
-  png(here("plots", paste0("03_", metric_file[m], "_num", sfx, ".png")), width = 6, height = 5, units = "in", res = 500)
+  png(here("plots", paste0("03_cln_", metric_file[m], "_num", sfx, ".png")), width = 6, height = 5, units = "in", res = 500)
   print(ggplot() +
           geom_col(data = filter(df, metric == m), aes(x = bm, y = value, fill = component)) +
           geom_errorbar(data = filter(tot, metric == m), aes(x = bm, ymin = lo, ymax = hi), width = 0.2, colour = "#333333") +
@@ -170,7 +170,7 @@ comp <- unc %>%
 lims <- list(dalys = c(-900, 900), fails = c(-100, 100), rlps = c(-100, 100), ncomp = c(-120, 120))
 
 for (m in names(metric_labs)) {
-  png(here("plots", paste0("03_", metric_file[m], "_difnum", sfx, ".png")), width = 6, height = 5, units = "in", res = 500)
+  png(here("plots", paste0("03_cln_", metric_file[m], "_difnum", sfx, ".png")), width = 6, height = 5, units = "in", res = 500)
   print(ggplot(filter(comp, metric == m), aes(x = bm, y = med, fill = metric)) +
           geom_col() +
           geom_errorbar(aes(ymin = lo, ymax = hi), width = 0.2, colour = "#333333") +
@@ -198,7 +198,7 @@ comp <- unc %>%
 lims <- list(dalys = c(-0.10, 0.05), fails = c(-0.35, 0.10), rlps = c(-0.50, 5), ncomp = c(-0.60, 0.10))
 
 for (m in names(metric_labs)) {
-  png(here("plots", paste0("03_", metric_file[m], "_difprp", sfx, ".png")), width = 6, height = 5, units = "in", res = 500)
+  png(here("plots", paste0("03_cln_", metric_file[m], "_difprp", sfx, ".png")), width = 6, height = 5, units = "in", res = 500)
   print(ggplot(filter(comp, metric == m), aes(x = bm, y = med, fill = metric)) +
           geom_col() +
           geom_errorbar(aes(ymin = lo, ymax = hi), width = 0.2, colour = "#333333") +
