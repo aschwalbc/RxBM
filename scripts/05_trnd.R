@@ -1,6 +1,6 @@
 #----------------------------------------------------------------#
 #  RxBM:                                                         #
-#  Script: 04_trnd.R                                             #
+#  Script: 05_trnd.R                                             #
 #  One-way sensitivity analysis                                  #
 #  Code by Alvaro Schwalb (alvaro.schwalb@lshtm.ac.uk)           #
 #----------------------------------------------------------------#
@@ -94,7 +94,7 @@ for (m in names(metric_labs)) {
     mutate(bm = factor(bm, levels = bms),
            level = factor(level, levels = c("lo", "hi"), labels = c("Low value", "High value")))
 
-  png(here("plots", paste0("04_tornado_", metric_file[m], sfx, ".png")), width = 9, height = 3.5, units = "in", res = 500)
+  png(here("plots", paste0("05_tornado_", metric_file[m], sfx, ".png")), width = 9, height = 3.5, units = "in", res = 500)
   print(ggplot() +
           facet_wrap(~bm) +
           geom_segment(data = points_m, aes(x = param, xend = param, y = 0, yend = val, colour = level),
