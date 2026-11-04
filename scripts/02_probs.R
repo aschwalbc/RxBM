@@ -20,7 +20,7 @@ rm(list = ls())
 
 # 1. BM sensitivity ======
 # 1.1 Random draws of BM sensitivity
-uids <- unique(import(here("data", "runs_rlps.Rdata"), trust = TRUE)$uid)
+uids <- unique(import(here("data", "runs_rlps_fit.Rdata"), trust = TRUE)$uid)
 
 sens_base <- tibble(uid = uids)  %>%
   mutate(sens = runif(n(), min = 0.50, max = 0.55))
@@ -49,7 +49,7 @@ rm(sens)
 
 # 2. Treatment uptake ======
 # 2.1 Random draws of treatment uptake
-uids <- unique(import(here("data", "runs_rlps.Rdata"), trust = TRUE)$uid)
+uids <- unique(import(here("data", "runs_rlps_fit.Rdata"), trust = TRUE)$uid)
 
 rxuptk <- tibble(uid = uids) %>%
   mutate(bmrxuptk = "0.95-1.00", rxuptk = runif(n(), min = 0.95, max = 1.00)) %>%
@@ -72,7 +72,7 @@ rm(rxuptk)
 
 # 3. Treatment completion ======
 # 3.1 Random draws of treatment completion
-uids <- unique(import(here("data", "runs_rlps.Rdata"), trust = TRUE)$uid)
+uids <- unique(import(here("data", "runs_rlps_fit.Rdata"), trust = TRUE)$uid)
 
 rxcomp_base <- tibble(uid = uids)  %>%
   mutate(rxcomp = runif(n(), min = 0.80, max = 0.85))
@@ -186,7 +186,7 @@ ggplot() +
 dev.off()
 
 # 4.1.7 Random draws of treatment DALYs
-uids <- unique(import(here("data", "runs_rlps.Rdata"), trust = TRUE)$uid)
+uids <- unique(import(here("data", "runs_rlps_fit.Rdata"), trust = TRUE)$uid)
 
 daly_rx <- tibble(uid = uids) %>%
   crossing(select(daly_all, dur, lo, hi)) %>%
@@ -244,7 +244,7 @@ ggplot() +
 dev.off()
 
 # 4.2.2 Random draws of treatment outcome DALYs
-uids <- unique(import(here("data", "runs_rlps.Rdata"), trust = TRUE)$uid)
+uids <- unique(import(here("data", "runs_rlps_fit.Rdata"), trust = TRUE)$uid)
 
 daly_outs <- tibble(uid = uids) %>%
   crossing(select(daly_outs_all, type, lo, hi)) %>%

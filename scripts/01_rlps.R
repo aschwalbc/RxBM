@@ -43,7 +43,7 @@ fit_df$group <- "all"
 rm(pred)
 
 # 2.2 Relapse probabilities by treatment duration
-png(here("plots", "01_rlps_all.png"), width = 8, height = 6, units = "in", res = 500)
+png(here("plots", "01_rlps_all_fit.png"), width = 8, height = 6, units = "in", res = 500)
 ggplot() +
   geom_line(data = filter(fit_df, dur <= 2), aes(x = dur, y = fit, colour = group), linewidth = 0.8, linetype = "dashed", alpha = 0.2, show.legend = FALSE) +
   geom_ribbon(data = filter(fit_df, dur <= 2), aes(x = dur, ymin = lo, ymax = hi, fill = group), alpha = 0.05, show.legend = FALSE) +
@@ -70,7 +70,7 @@ source(here("scripts", "func", "00_rxneeds.R"))
 prop_htt <- 0.244 # Chang et al. 2024
 prop_mtt <- 0.522 # Chang et al. 2024
 groups <- rxneeds(fit, prop_htt, prop_mtt)
-export(groups$outcomes, here("data", "runs_rlps_base.Rdata"))
+export(groups$outcomes, here("data", "runs_rlps_base_fit.Rdata"))
 rm(prop_htt, prop_mtt)
 
 trunc <- tibble(group = c("ett", "mtt", "htt"), rlps = c(10, 31, 24), pop = c(147, 161, 68)) %>% # TRUNCATE
@@ -79,7 +79,7 @@ trunc <- tibble(group = c("ett", "mtt", "htt"), rlps = c(10, 31, 24), pop = c(14
   mutate(lo = pmax(val - 1.96 * se, 0), hi = pmin(val + 1.96 * se, 1)) %>%
   select(group, val, lo, hi)
 
-png(here("plots", "01_rlps_groups.png"), width = 8, height = 6, units = "in", res = 500)
+png(here("plots", "01_rlps_groups_fit.png"), width = 8, height = 6, units = "in", res = 500)
 ggplot() +
   geom_line(data = filter(groups$curves, dur <= 2), aes(x = dur, y = fit, colour = group), linewidth = 0.8, linetype = "dashed", alpha = 0.2, show.legend = FALSE) +
   geom_line(data = filter(groups$curves, dur >= 2), aes(x = dur, y = fit, colour = group), linewidth = 0.8) +
@@ -106,7 +106,7 @@ s31 <- import(here("data", "rlpscurve_ucsf.csv")) %>%
   rename(val = relapse_med, lo = relapse_low, hi = relapse_high) %>%
   mutate(group = case_when(group == "Low risk" ~ "ett", group == "Moderate risk" ~ "mtt", group == "High risk" ~ "htt"))
 
-png(here("plots", "01_rlps_groups_s31.png"), width = 8, height = 6, units = "in", res = 500)
+png(here("plots", "01_rlps_groups_ucsf.png"), width = 8, height = 6, units = "in", res = 500)
 ggplot() +
   geom_line(data = filter(s31, dur <= 60), aes(x = dur / 30, y = val, colour = group), linewidth = 0.8, linetype = "dashed", alpha = 0.2, show.legend = FALSE) +
   geom_ribbon(data = filter(s31, dur <= 60), aes(x = dur / 30, ymin = lo, ymax = hi, fill = group), alpha = 0.05, show.legend = FALSE) +
@@ -148,7 +148,7 @@ dist <- dist_base %>%
   mutate(dist_mtt = paste0(dist_mtt + 0.05, "-", dist_mtt + 0.15)) %>%
   select(uid, dist_mtt, prop_htt, prop_mtt) %>%
   arrange(dist_mtt)
-export(dist, here("data", "runs_dist.Rdata"))
+export(dist, here("data", "runs_dist_fit.Rdata"))
 rm(dist_base)
 
 # 4.2 Relapse probabilities by treatment duration and treatment-need distribution
@@ -158,7 +158,7 @@ rlps <- dist %>%
       mutate(uid = uid, dist_mtt = dist_mtt, prop_htt = prop_htt, prop_mtt = prop_mtt)
   }) %>%
   select(uid, dist_mtt, prop_htt, prop_mtt, everything())
-export(rlps, here("data", "runs_rlps.Rdata"))
+export(rlps, here("data", "runs_rlps_fit.Rdata"))
 
 rlps_ucsf <- import(here("data", "rlps_ucsf.csv")) %>%
   crossing(tibble(uid = uids, u = runif(runs))) %>%
@@ -194,7 +194,7 @@ trunc <- tibble(group = c("ett", "mtt", "htt"), rlps = c(10, 31, 24), pop = c(14
   mutate(lo = pmax(val - 1.96 * se, 0), hi = pmin(val + 1.96 * se, 1)) %>%
   select(group, val, lo, hi)
 
-png(here("plots", "01_rlps_dist.png"), width = 8, height = 6, units = "in", res = 500)
+png(here("plots", "01_rlps_dist_fit.png"), width = 8, height = 6, units = "in", res = 500)
 ggplot() +
   geom_line(data = filter(df, dur <= 2, label == "HTT = 15-25%; MTT = 55-65%; ETT = 10-30%"), aes(x = dur, y = val, colour = group), linewidth = 0.8, linetype = "dashed", alpha = 0.2, show.legend = FALSE) +
   geom_ribbon(data = filter(df, dur <= 2, label == "HTT = 15-25%; MTT = 55-65%; ETT = 10-30%"), aes(x = dur, ymin = lo, ymax = hi, fill = group), alpha = 0.05, show.legend = FALSE) +
@@ -215,7 +215,7 @@ ggplot() +
   theme(text = element_text(family = "Open Sans"), legend.position = "bottom")
 dev.off()
 
-png(here("plots", "01_rlps_dists.png"), width = 9, height = 6, units = "in", res = 500)
+png(here("plots", "01_rlps_dists_fit.png"), width = 9, height = 6, units = "in", res = 500)
 ggplot() +
   facet_wrap(~label) +
   geom_line(data = filter(df, dur <= 2), aes(x = dur, y = val, colour = group), linewidth = 0.8, linetype = "dashed", alpha = 0.2, show.legend = FALSE) +

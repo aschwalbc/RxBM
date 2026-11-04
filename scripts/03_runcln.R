@@ -23,7 +23,7 @@ source(here("scripts", "func", "00_daly.R"))
 
 num <- 1000
 run <- "fit" # CHANGE HERE TO "fit" OR "ucsf"
-sfx <- if (run == "ucsf") "_ucsf" else ""
+sfx <- if (run == "ucsf") "_ucsf" else "_fit"
 tag <- if (run == "ucsf") "[Data]" else "[Fit]"
 bms <- c("NoBM.6", "BM.2.6", "BM..46", "BM.246")
 
