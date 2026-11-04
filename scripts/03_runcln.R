@@ -59,10 +59,10 @@ daly_rx_unc <- import(here("data", "runs_daly_rx.Rdata"), trust = TRUE)
 daly_outs_unc <- import(here("data", "runs_daly_outs.Rdata"), trust = TRUE)
 
 params_unc <- import(here("data", paste0("runs_rlps", sfx, ".Rdata")), trust = TRUE) %>%
-  filter(if (run == "ucsf") TRUE else dist_mtt == "0.45-0.55") %>%
+  filter(if (run == "ucsf") TRUE else dist_mtt == "0.50-0.60") %>%
   inner_join(filter(import(here("data", "runs_sens.Rdata"), trust = TRUE), bmsens == "0.80-0.85"), by = "uid") %>%
   inner_join(filter(import(here("data", "runs_rxcomp.Rdata"), trust = TRUE), bmrxcomp == "0.90-0.95"), by = "uid") %>%
-  inner_join(import(here("data", "runs_rxuptk.Rdata"), trust = TRUE), by = "uid") %>%
+  inner_join(filter(import(here("data", "runs_rxuptk.Rdata"), trust = TRUE), bmrxuptk == "0.95-1.00"), by = "uid") %>%
   select(uid, prop_htt, prop_mtt, sens, rxuptk, rxcomp, all_of(rxouts_names)) %>%
   mutate(across(all_of(rxouts_names), unname))
 
