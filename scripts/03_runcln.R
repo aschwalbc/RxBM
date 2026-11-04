@@ -39,7 +39,7 @@ rm(rxouts_base)
 # 1.2 Run baseline point-estimate tree model
 base <- map_dfr(bms, function(bm) {
   prob <- tree(bm = bm, num = num, prop_htt = params_base$prop_htt, prop_mtt = params_base$prop_mtt, prop_ett = NULL,
-               sens = params_base$sens, rxuptk = NULL, rxcomp = params_base$rxcomp, rxouts = unlist(params_base[rxouts_names]))
+               sens = params_base$sens, rxuptk = NULL, rxcomp = c("4m" = params_base$rxcomp, "2m" = params_base$rxcomp), rxouts = unlist(params_base[rxouts_names]))
   tibble(bm = bm,
          num_dalys = daly(prob, daly_rx_base, daly_outs_base),
          num_fails = prob %>% filter(to %in% c("fail", "nocomp", "nouptk")) %>% pull(val) %>% sum())
@@ -74,7 +74,7 @@ df <- params_unc %>%
     daly_outs <- daly_outs_unc %>% filter(uid == !!uid) %>% select(-uid) %>% unlist() %>% set_names(~ str_remove(., "^daly_outs_"))
     map_dfr(bms, function(bm) {
       prob <- tree(bm = bm, num = num, prop_htt = prop_htt, prop_mtt = prop_mtt, prop_ett = NULL,
-                   sens = sens, rxuptk = NULL, rxcomp = rxcomp, rxouts = rxouts)
+                   sens = sens, rxuptk = NULL, rxcomp = c("4m" = rxcomp, "2m" = rxcomp), rxouts = rxouts)
 
       dalys <- prob %>%
         filter(to %in% names(daly_outs)) %>%

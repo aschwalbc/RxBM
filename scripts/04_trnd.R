@@ -40,7 +40,7 @@ rm(rxouts_base)
 
 run_tree <- function(bm, pt) {
   prob <- tree(bm = bm, num = num, prop_htt = pt$prop_htt, prop_mtt = pt$prop_mtt, prop_ett = NULL,
-               sens = pt$sens, rxuptk = pt$rxuptk, rxcomp = pt$rxcomp, rxouts = unlist(pt[rxouts_names]))
+               sens = pt$sens, rxuptk = c("4m" = pt$rxuptk, "2m" = pt$rxuptk), rxcomp = c("4m" = pt$rxcomp, "2m" = pt$rxcomp), rxouts = unlist(pt[rxouts_names]))
 
   tibble(bm = bm,
          fails = prob %>% filter(to %in% c("fail", "nocomp", "nouptk")) %>% pull(val) %>% sum(),
