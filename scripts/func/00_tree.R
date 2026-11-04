@@ -49,25 +49,18 @@ tree <- function(bm, num, prop_htt, prop_mtt, prop_ett, sens, rxuptk, rxcomp, rx
     stop("Invalid value for sens: must be between 0 and 1.")
   }
 
-  rxuptk_base <- 0.95
+  durs <- c("6m", "4m", "2m")
+  rxuptk_dur <- set_names(rep(0.95, 3), durs)
+  rxcomp_dur <- set_names(rep(0.80, 3), durs)
 
-  if (is.null(rxuptk)) {
-    rxuptk <- rxuptk_base
-  } else if (!is.numeric(rxuptk) || rxuptk <= 0 || rxuptk > 1) {
-    stop("Invalid value for rxuptk: must be between 0 and 1.")
-  } else if (rxuptk < rxuptk_base) {
-    warning(paste0("Provided rxuptk should be above ", rxuptk_base, "."))
+  for (p in list(rxuptk, rxcomp)) {
+    if (!is.null(p) && (!is.numeric(p) || is.null(names(p)) || !all(names(p) %in% durs) || any(p <= 0 | p > 1))) {
+      stop("rxuptk and rxcomp must be NULL or named numeric vectors between 0 and 1, with names from: 6m, 4m, 2m.")
+    }
   }
 
-  rxcomp_base <- 0.8
-
-  if (is.null(rxcomp)) {
-    rxcomp <- rxcomp_base
-  } else if (!is.numeric(rxcomp) || rxcomp <= 0 || rxcomp > 1) {
-    stop("Invalid value for rxcomp: must be between 0 and 1.")
-  } else if (rxcomp < rxcomp_base) {
-    warning(paste0("Provided rxcomp should be above ", rxcomp_base, "."))
-  }
+  rxuptk_dur[names(rxuptk)] <- rxuptk
+  rxcomp_dur[names(rxcomp)] <- rxcomp
 
   rxouts_names <- c("htt_rx6", "htt_rx4", "htt_rx2", "mtt_rx6", "mtt_rx4", "mtt_rx2", "ett_rx6", "ett_rx4", "ett_rx2")
 
@@ -86,7 +79,8 @@ tree <- function(bm, num, prop_htt, prop_mtt, prop_ett, sens, rxuptk, rxcomp, rx
     bind_rows(expand_grid(from = c("htt", "mtt", "ett"), to = c("6m", "4m", "2m"))) %>%
     bind_rows(expand_grid(ttt = c("htt", "mtt", "ett"), dur = c("6m", "4m", "2m"), to = c("succ", "fail", "nocomp", "nouptk")) %>%
                 transmute(from = paste0(ttt, "_", dur), to)) %>%
-    mutate(bm = bm, prop_htt = prop_htt, prop_mtt = prop_mtt, prop_ett = prop_ett, sens = sens, rxuptk = rxuptk, rxcomp = rxcomp, .before = from) %>%
+    mutate(bm = bm, prop_htt = prop_htt, prop_mtt = prop_mtt, prop_ett = prop_ett, sens = sens, .before = from) %>%
+    mutate(dur = str_extract(from, "[0-9]m$")) %>%
     mutate(val = case_when(from == "root" & to == "bms" ~ 1,
                            from == "bms" & to == "htt" ~ prop_htt,
                            from == "bms" & to == "mtt" ~ prop_mtt,
@@ -132,14 +126,11 @@ tree <- function(bm, num, prop_htt, prop_mtt, prop_ett, sens, rxuptk, rxcomp, rx
                            bm == "BM.246" & from == "ett" & to == "4m" ~ (1 - sens) / 2,
                            bm == "BM.246" & from == "ett" & to == "2m" ~ sens,
                            # Treatment outcomes
-                           str_detect(from, "_6m$") & to == "succ" ~ (1 - rxouts[str_replace(from, "^([a-z]+)_([0-9]+)m$", "\\1_rx\\2")]) * rxcomp_base * rxuptk_base,
-                           str_detect(from, "_6m$") & to == "fail" ~ rxouts[str_replace(from, "^([a-z]+)_([0-9]+)m$", "\\1_rx\\2")] * rxcomp_base * rxuptk_base,
-                           str_detect(from, "_6m$") & to == "nocomp" ~ (1 - rxcomp_base) * rxuptk_base,
-                           str_detect(from, "_6m$") & to == "nouptk" ~ 1 - rxuptk_base,
-                           str_detect(from, "_(4|2)m$") & to == "succ" ~ (1 - rxouts[str_replace(from, "^([a-z]+)_([0-9]+)m$", "\\1_rx\\2")]) * rxcomp * rxuptk,
-                           str_detect(from, "_(4|2)m$") & to == "fail" ~ rxouts[str_replace(from, "^([a-z]+)_([0-9]+)m$", "\\1_rx\\2")] * rxcomp * rxuptk,
-                           str_detect(from, "_(4|2)m$") & to == "nocomp" ~ (1 - rxcomp) * rxuptk,
-                           str_detect(from, "_(4|2)m$") & to == "nouptk" ~ 1 - rxuptk))
+                           to == "succ" ~ (1 - rxouts[str_replace(from, "^([a-z]+)_([0-9]+)m$", "\\1_rx\\2")]) * rxcomp_dur[dur] * rxuptk_dur[dur],
+                           to == "fail" ~ rxouts[str_replace(from, "^([a-z]+)_([0-9]+)m$", "\\1_rx\\2")] * rxcomp_dur[dur] * rxuptk_dur[dur],
+                           to == "nocomp" ~ (1 - rxcomp_dur[dur]) * rxuptk_dur[dur],
+                           to == "nouptk" ~ 1 - rxuptk_dur[dur])) %>%
+    select(-dur)
 
   for (i in seq_len(nrow(prob))) {
     if (prob$from[i] == "root") {
