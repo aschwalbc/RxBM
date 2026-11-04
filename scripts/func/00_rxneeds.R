@@ -10,8 +10,8 @@ rxneeds <- function(fit, prop_htt, prop_mtt) {
     stop("Must provide a fitted model object")
   }
 
-  if (prop_htt < 0.15 || prop_htt > 0.25) {
-    stop("Proportion of HTT must be between 0.15 and 0.25")
+  if (prop_htt < 0.15 || prop_htt > 0.30) {
+    stop("Proportion of HTT must be between 0.15 and 0.30")
   }
 
   if (prop_mtt < 0.05 || prop_mtt > 0.75) {

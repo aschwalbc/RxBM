@@ -140,16 +140,32 @@ dist_ucsf <- import(here("data", "dist_ucsf.csv")) %>%
   select(uid, prop_htt, prop_mtt, prop_ett)
 export(dist_ucsf, here("data", "runs_dist_ucsf.Rdata"))
 
-dist_base <- tibble(uid = uids, prop_htt = runif(runs, min = 0.15, max = 0.25), prop_mtt = runif(runs, min = 0.05, max = 0.15))
+dist_base <- tibble(uid = uids, prop_htt = runif(runs, min = 0.00, max = 0.10), prop_mtt = runif(runs, min = 0.00, max = 0.10))
 
-dist <- dist_base %>%
-  crossing(dist_mtt = seq(0, 0.60, by = 0.10)) %>%
-  mutate(prop_mtt = prop_mtt + dist_mtt) %>%
-  mutate(dist_mtt = paste0(dist_mtt + 0.05, "-", dist_mtt + 0.15)) %>%
-  select(uid, dist_mtt, prop_htt, prop_mtt) %>%
+htt <- dist_base %>%
+  select(uid, prop_htt) %>%
+  crossing(bmhtt = seq(0.00, 0.90, by = 0.10)) %>%
+  mutate(prop_htt = prop_htt + bmhtt) %>%
+  mutate(bmhtt = sprintf("%.2f-%.2f", bmhtt, bmhtt + 0.10)) %>%
+  select(uid, bmhtt, prop_htt) %>%
+  arrange(bmhtt)
+export(htt, here("data", "runs_htt.Rdata"))
+
+mtt <- dist_base %>%
+  select(uid, prop_mtt) %>%
+  crossing(bmmtt = seq(0.00, 0.90, by = 0.10)) %>%
+  mutate(prop_mtt = prop_mtt + bmmtt) %>%
+  mutate(bmmtt = sprintf("%.2f-%.2f", bmmtt, bmmtt + 0.10)) %>%
+  select(uid, bmmtt, prop_mtt) %>%
+  arrange(bmmtt)
+export(mtt, here("data", "runs_mtt.Rdata"))
+
+dist <- filter(htt, bmhtt == "0.20-0.30") %>%
+  inner_join(filter(mtt, bmmtt %in% c("0.10-0.20", "0.20-0.30", "0.30-0.40", "0.40-0.50", "0.50-0.60", "0.60-0.70")), by = "uid", relationship = "one-to-many") %>%
+  select(uid, dist_mtt = bmmtt, prop_htt, prop_mtt) %>%
   arrange(dist_mtt)
 export(dist, here("data", "runs_dist_fit.Rdata"))
-rm(dist_base)
+rm(dist_base, htt, mtt)
 
 # 4.2 Relapse probabilities by treatment duration and treatment-need distribution
 rlps <- dist %>%
@@ -183,8 +199,8 @@ df <- dist %>%
       mutate(uid = uid, dist_mtt = dist_mtt, prop_htt = prop_htt, prop_mtt = prop_mtt)
   })  %>%
   mutate(mtt_min = as.numeric(sub("-.*", "", dist_mtt)), mtt_max = as.numeric(sub(".*-", "", dist_mtt)),
-         label = paste0("HTT = 15-25%; MTT = ", sprintf("%02d-%02d%%", round(100 * mtt_min), round(100 * mtt_max)),
-                        "; ETT = ", sprintf("%02d-%02d%%", round(100 * (1 - 0.25 - mtt_max)), round(100 * (1 - 0.15 - mtt_min))))) %>%
+         label = paste0("HTT = 20-30%; MTT = ", sprintf("%02d-%02d%%", round(100 * mtt_min), round(100 * mtt_max)),
+                        "; ETT = ", sprintf("%02d-%02d%%", round(100 * (1 - 0.30 - mtt_max)), round(100 * (1 - 0.20 - mtt_min))))) %>%
   group_by(label, dur, group) %>%
   summarise(val = median(fit), lo = quantile(fit, 0.025), hi = quantile(fit, 0.975), .groups = "drop")
 
@@ -196,10 +212,10 @@ trunc <- tibble(group = c("ett", "mtt", "htt"), rlps = c(10, 31, 24), pop = c(14
 
 png(here("plots", "01_rlps_dist_fit.png"), width = 8, height = 6, units = "in", res = 500)
 ggplot() +
-  geom_line(data = filter(df, dur <= 2, label == "HTT = 15-25%; MTT = 55-65%; ETT = 10-30%"), aes(x = dur, y = val, colour = group), linewidth = 0.8, linetype = "dashed", alpha = 0.2, show.legend = FALSE) +
-  geom_ribbon(data = filter(df, dur <= 2, label == "HTT = 15-25%; MTT = 55-65%; ETT = 10-30%"), aes(x = dur, ymin = lo, ymax = hi, fill = group), alpha = 0.05, show.legend = FALSE) +
-  geom_line(data = filter(df, dur >= 2, label == "HTT = 15-25%; MTT = 55-65%; ETT = 10-30%"), aes(x = dur, y = val, colour = group), linewidth = 0.8) +
-  geom_ribbon(data = filter(df, dur >= 2, label == "HTT = 15-25%; MTT = 55-65%; ETT = 10-30%"), aes(x = dur, ymin = lo, ymax = hi, fill = group), alpha = 0.2) +
+  geom_line(data = filter(df, dur <= 2, label == "HTT = 20-30%; MTT = 50-60%; ETT = 10-30%"), aes(x = dur, y = val, colour = group), linewidth = 0.8, linetype = "dashed", alpha = 0.2, show.legend = FALSE) +
+  geom_ribbon(data = filter(df, dur <= 2, label == "HTT = 20-30%; MTT = 50-60%; ETT = 10-30%"), aes(x = dur, ymin = lo, ymax = hi, fill = group), alpha = 0.05, show.legend = FALSE) +
+  geom_line(data = filter(df, dur >= 2, label == "HTT = 20-30%; MTT = 50-60%; ETT = 10-30%"), aes(x = dur, y = val, colour = group), linewidth = 0.8) +
+  geom_ribbon(data = filter(df, dur >= 2, label == "HTT = 20-30%; MTT = 50-60%; ETT = 10-30%"), aes(x = dur, ymin = lo, ymax = hi, fill = group), alpha = 0.2) +
   geom_errorbar(data = trunc, aes(x = 2, ymin = lo, ymax = hi, colour = group), width = 0.1, show.legend = FALSE) +
   geom_point(data = trunc, aes(x = 2, y = val, colour = group), size = 2, show.legend = FALSE) +
   scale_colour_manual(breaks = c("htt", "mtt", "ett"), values = c(htt = "#6A040F", mtt = "#DC2F02", ett = "#FAA307"),
@@ -210,7 +226,7 @@ ggplot() +
   scale_x_continuous(breaks = seq(0, 6, 1), expand = expansion(mult = c(0.01, 0.01))) +
   coord_cartesian(ylim = c(0, 1), xlim = c(0, 6)) +
   labs(x = "Treatment duration (months)", y = "Relapse (%)", colour = "Treatment-need group", fill = "Treatment-need group",
-       subtitle = "Treatment-need group distribution: HTT = 15-25%; MTT = 55-65%; ETT = 10-30%") +
+       subtitle = "Treatment-need group distribution: HTT = 20-30%; MTT = 50-60%; ETT = 10-30%") +
   theme_light() +
   theme(text = element_text(family = "Open Sans"), legend.position = "bottom")
 dev.off()
