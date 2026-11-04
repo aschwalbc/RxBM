@@ -23,11 +23,11 @@ rm(list = ls())
 uids <- unique(import(here("data", "runs_rlps_fit.Rdata"), trust = TRUE)$uid)
 
 sens_base <- tibble(uid = uids)  %>%
-  mutate(sens = runif(n(), min = 0.50, max = 0.55))
+  mutate(sens = runif(n(), min = 0.00, max = 0.05))
 
 sens <- sens_base %>%
-  crossing(bmsens = seq(0.50, 0.95, by = 0.05)) %>%
-  mutate(sens = sens + (bmsens - 0.50)) %>%
+  crossing(bmsens = seq(0.00, 0.95, by = 0.05)) %>%
+  mutate(sens = sens + bmsens) %>%
   mutate(bmsens = sprintf("%.2f-%.2f", bmsens, bmsens + 0.05)) %>%
   select(uid, bmsens, sens) %>%
   arrange(bmsens)
@@ -51,11 +51,17 @@ rm(sens)
 # 2.1 Random draws of treatment uptake
 uids <- unique(import(here("data", "runs_rlps_fit.Rdata"), trust = TRUE)$uid)
 
-rxuptk <- tibble(uid = uids) %>%
-  mutate(bmrxuptk = "0.95-1.00", rxuptk = runif(n(), min = 0.95, max = 1.00)) %>%
-  select(uid, bmrxuptk, rxuptk)
+rxuptk_base <- tibble(uid = uids)  %>%
+  mutate(rxuptk = runif(n(), min = 0.00, max = 0.05))
+
+rxuptk <- rxuptk_base %>%
+  crossing(bmrxuptk = seq(0.00, 0.95, by = 0.05)) %>%
+  mutate(rxuptk = rxuptk + bmrxuptk) %>%
+  mutate(bmrxuptk = sprintf("%.2f-%.2f", bmrxuptk, bmrxuptk + 0.05)) %>%
+  select(uid, bmrxuptk, rxuptk) %>%
+  arrange(bmrxuptk)
 export(rxuptk, here("data", "runs_rxuptk.Rdata"))
-rm(uids)
+rm(rxuptk_base, uids)
 
 # 2.2 Exploratory plots of treatment uptake
 png(here("plots", "02_rxuptk.png"), width = 8, height = 6, units = "in", res = 500)
@@ -75,11 +81,11 @@ rm(rxuptk)
 uids <- unique(import(here("data", "runs_rlps_fit.Rdata"), trust = TRUE)$uid)
 
 rxcomp_base <- tibble(uid = uids)  %>%
-  mutate(rxcomp = runif(n(), min = 0.80, max = 0.85))
+  mutate(rxcomp = runif(n(), min = 0.00, max = 0.05))
 
 rxcomp <- rxcomp_base %>%
-  crossing(bmrxcomp = seq(0.80, 0.95, by = 0.05)) %>%
-  mutate(rxcomp = rxcomp + (bmrxcomp - 0.80)) %>%
+  crossing(bmrxcomp = seq(0.00, 0.95, by = 0.05)) %>%
+  mutate(rxcomp = rxcomp + bmrxcomp) %>%
   mutate(bmrxcomp = sprintf("%.2f-%.2f", bmrxcomp, bmrxcomp + 0.05)) %>%
   select(uid, bmrxcomp, rxcomp) %>%
   arrange(bmrxcomp)
