@@ -226,7 +226,7 @@ ggplot() +
   scale_x_continuous(breaks = seq(0, 6, 1), expand = expansion(mult = c(0.01, 0.01))) +
   coord_cartesian(ylim = c(0, 1), xlim = c(0, 6)) +
   labs(x = "Treatment duration (months)", y = "Relapse (%)", colour = "Treatment-need group", fill = "Treatment-need group",
-       subtitle = "Treatment-need group distribution: HTT = 20-30%; MTT = 50-60%; ETT = 10-30%") +
+       subtitle = "Treatment-need group distribution: HTT = 20-30%; MTT = 50-60%; ETT = 20-30%") +
   theme_light() +
   theme(text = element_text(family = "Open Sans"), legend.position = "bottom")
 dev.off()
