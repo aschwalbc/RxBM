@@ -24,7 +24,7 @@ source(here("scripts", "func", "00_daly.R"))
 num <- 1000
 run <- "fit" # CHANGE HERE TO "fit" OR "ucsf"
 sfx <- if (run == "ucsf") "_ucsf" else "_fit"
-tag <- if (run == "ucsf") "[Data]" else "[Fit]"
+tag <- if (run == "ucsf") "[UCSF]" else ""
 bms <- c("NoBM.6", "BM.2.6", "BM..46", "BM.246")
 
 # 1. Baseline run ======
@@ -138,7 +138,6 @@ df <- df %>%
   mutate(bm = factor(bm, levels = bms),
          component = factor(component, levels = c("daly_rx", "daly_outs", "fail", "nocomp", "nouptk")))
 tot <- mutate(tot, bm = factor(bm, levels = bms))
-lims <- list(dalys = c(0, 13000), fails = c(0, 400), rlps = c(0, 200), ncomp = c(0, 200))
 
 for (m in names(metric_labs)) {
   png(here("plots", paste0("03_cln_", metric_file[m], "_num", sfx, ".png")), width = 6, height = 5, units = "in", res = 500)
@@ -151,13 +150,12 @@ for (m in names(metric_labs)) {
           scale_y_continuous(breaks = function(x) if (x[2] > 1000) scales::breaks_width(1000)(x) else scales::breaks_width(50)(x),
                              labels = function(x) if (max(x, na.rm = TRUE) >= 1000) scales::label_number(scale = 1e-3, suffix = "K")(x) else x,
                              expand = expansion(mult = c(0.01, 0.05))) +
-          coord_cartesian(ylim = lims[[m]]) +
-          labs(x = NULL, y = NULL, subtitle = paste("Number of", metric_labs[m], "across BM strategies", tag)) +
+          labs(x = NULL, y = NULL, subtitle = trimws(paste("Number of", metric_labs[m], "across BM strategies", tag))) +
           theme_light() +
           theme(text = element_text(family = "Open Sans"), plot.subtitle = element_text(size = 10), legend.position = if (m %in% c("rlps", "ncomp")) "none" else "bottom"))
   dev.off()
 }
-rm(df, tot, lims)
+rm(df, tot)
 
 # 2.4.2 Plots of numeric difference vs no BM use counterfactual
 comp <- unc %>%
@@ -167,7 +165,6 @@ comp <- unc %>%
   group_by(bm, metric) %>%
   summarise(med = median(value), lo = quantile(value, 0.025), hi = quantile(value, 0.975), .groups = "drop") %>%
   mutate(bm = factor(bm, levels = bms[bms != "NoBM.6"]))
-lims <- list(dalys = c(-900, 900), fails = c(-100, 100), rlps = c(-100, 100), ncomp = c(-120, 120))
 
 for (m in names(metric_labs)) {
   png(here("plots", paste0("03_cln_", metric_file[m], "_difnum", sfx, ".png")), width = 6, height = 5, units = "in", res = 500)
@@ -179,13 +176,12 @@ for (m in names(metric_labs)) {
           scale_y_continuous(breaks = scales::breaks_pretty(),
                              labels = function(x) if (max(abs(x), na.rm = TRUE) >= 1000) scales::label_number(scale = 1e-3, suffix = "K")(x) else x,
                              expand = expansion(mult = c(0.1, 0.1))) +
-          coord_cartesian(ylim = lims[[m]]) +
-          labs(x = NULL, y = NULL, subtitle = paste("Change in", metric_labs[m], "vs. no BM use counterfactual", tag)) +
+          labs(x = NULL, y = NULL, subtitle = trimws(paste("Change in", metric_labs[m], "vs. no BM use counterfactual", tag))) +
           theme_light() +
           theme(text = element_text(family = "Open Sans"), plot.subtitle = element_text(size = 10)))
   dev.off()
 }
-rm(comp, lims)
+rm(comp)
 
 # 2.4.3 Plots of proportional difference vs no BM use counterfactual
 comp <- unc %>%
@@ -195,7 +191,6 @@ comp <- unc %>%
   group_by(bm, metric) %>%
   summarise(med = median(value), lo = quantile(value, 0.025), hi = quantile(value, 0.975), .groups = "drop") %>%
   mutate(bm = factor(bm, levels = bms[bms != "NoBM.6"]))
-lims <- list(dalys = c(-0.10, 0.05), fails = c(-0.35, 0.10), rlps = c(-0.50, 5), ncomp = c(-0.60, 0.10))
 
 for (m in names(metric_labs)) {
   png(here("plots", paste0("03_cln_", metric_file[m], "_difprp", sfx, ".png")), width = 6, height = 5, units = "in", res = 500)
@@ -206,10 +201,9 @@ for (m in names(metric_labs)) {
           scale_fill_manual(values = metric_cols, guide = "none") +
           scale_y_continuous(breaks = scales::breaks_pretty(), labels = scales::label_percent(),
                              expand = expansion(mult = c(0.1, 0.1))) +
-          coord_cartesian(ylim = lims[[m]]) +
-          labs(x = NULL, y = NULL, subtitle = paste("Proportional change in", metric_labs[m], "vs. no BM use counterfactual", tag)) +
+          labs(x = NULL, y = NULL, subtitle = trimws(paste("Proportional change in", metric_labs[m], "vs. no BM use counterfactual", tag))) +
           theme_light() +
           theme(text = element_text(family = "Open Sans"), plot.subtitle = element_text(size = 10)))
   dev.off()
 }
-rm(comp, lims, metric_labs, metric_file, metric_cols, m)
+rm(comp, metric_labs, metric_file, metric_cols, m)
