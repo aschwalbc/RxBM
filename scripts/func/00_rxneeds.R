@@ -5,7 +5,7 @@
 #  Code by Alvaro Schwalb (alvaro.schwalb@lshtm.ac.uk)           #
 #----------------------------------------------------------------#
 
-rxneeds <- function(fit, prop_htt, prop_mtt) {
+rxneeds <- function(fit, prop_htt, prop_mtt, coefs = coef(fit)) {
   if (missing(fit) || !inherits(fit, "glm")) {
     stop("Must provide a fitted model object")
   }
@@ -22,8 +22,8 @@ rxneeds <- function(fit, prop_htt, prop_mtt) {
 
   weights <- c(htt = prop_htt, mtt = prop_mtt, ett = prop_ett)
   needs <- c(htt = 6, mtt = 4, ett = 2)
-  alpha <- unname(coef(fit)[1]) # Fitted log-odds intercept
-  beta <- unname(coef(fit)[2]) # Fitted change in log-odds per treatment month
+  alpha <- unname(coefs[1]) # Log-odds intercept (fitted or sampled)
+  beta <- unname(coefs[2]) # Change in log-odds per treatment month (fitted or sampled)
 
   offset <- -beta * (needs - sum(weights * needs)) # Group offsets centred on weighted mean need
 

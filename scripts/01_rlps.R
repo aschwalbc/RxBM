@@ -168,14 +168,6 @@ export(dist, here("data", "runs_dist_fit.Rdata"))
 rm(dist_base, htt, mtt)
 
 # 4.2 Relapse probabilities by treatment duration and treatment-need distribution
-rlps <- dist %>%
-  pmap_dfr(function(uid, dist_mtt, prop_htt, prop_mtt) {
-    rxneeds(fit, prop_htt, prop_mtt)$outcomes %>%
-      mutate(uid = uid, dist_mtt = dist_mtt, prop_htt = prop_htt, prop_mtt = prop_mtt)
-  }) %>%
-  select(uid, dist_mtt, prop_htt, prop_mtt, everything())
-export(rlps, here("data", "runs_rlps_fit.Rdata"))
-
 rlps_ucsf <- import(here("data", "rlps_ucsf.csv")) %>%
   crossing(tibble(uid = uids, u = runif(runs))) %>%
   mutate(rlps = if_else(u < 0.5, lo + (val - lo) * u / 0.5, val + (hi - val) * (u - 0.5) / 0.5)) %>%
@@ -192,10 +184,25 @@ rlps_base_ucsf <- import(here("data", "rlps_ucsf.csv")) %>%
   select(htt_rx6, htt_rx4, htt_rx2, mtt_rx6, mtt_rx4, mtt_rx2, ett_rx6, ett_rx4, ett_rx2)
 export(rlps_base_ucsf, here("data", "runs_rlps_base_ucsf.Rdata"))
 
+coefs <- MASS::mvrnorm(runs, coef(fit), vcov(fit)) %>% # Sampled intercept and slope per run
+  as_tibble(.name_repair = ~ c("alpha", "beta")) %>%
+  mutate(uid = uids, .before = 1)
+export(coefs, here("data", "runs_coefs_fit.Rdata"))
+
+dist <- inner_join(dist, coefs, by = "uid")
+
+rlps <- dist %>%
+  pmap_dfr(function(uid, dist_mtt, prop_htt, prop_mtt, alpha, beta) {
+    rxneeds(fit, prop_htt, prop_mtt, coefs = c(alpha, beta))$outcomes %>%
+      mutate(uid = uid, dist_mtt = dist_mtt, prop_htt = prop_htt, prop_mtt = prop_mtt)
+  }) %>%
+  select(uid, dist_mtt, prop_htt, prop_mtt, everything())
+export(rlps, here("data", "runs_rlps_fit.Rdata"))
+
 # 4.3 Exploratory curves per MTT distribution bracket
 df <- dist %>%
-  pmap_dfr(function(uid, dist_mtt, prop_htt, prop_mtt) {
-    rxneeds(fit, prop_htt, prop_mtt)$curves %>%
+  pmap_dfr(function(uid, dist_mtt, prop_htt, prop_mtt, alpha, beta) {
+    rxneeds(fit, prop_htt, prop_mtt, coefs = c(alpha, beta))$curves %>%
       mutate(uid = uid, dist_mtt = dist_mtt, prop_htt = prop_htt, prop_mtt = prop_mtt)
   })  %>%
   mutate(mtt_min = as.numeric(sub("-.*", "", dist_mtt)), mtt_max = as.numeric(sub(".*-", "", dist_mtt)),
