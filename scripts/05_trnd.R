@@ -23,7 +23,7 @@ source(here("scripts", "func", "00_tree.R"))
 num <- 1000
 run <- "fit" # CHANGE HERE TO "fit" OR "ucsf"
 sfx <- if (run == "ucsf") "_ucsf" else "_fit"
-tag <- if (run == "ucsf") "[Data]" else "[Fit]"
+tag <- if (run == "ucsf") "[UCSF]" else ""
 bms <- c("BM.2.6", "BM..46", "BM.246")
 
 # 1. One-way sensitivity analysis ======
@@ -78,7 +78,6 @@ param_labs <- imap_chr(trnd_range, function(rng, param) {
 
 metric_labs <- c(fails = "unfavourable outcomes", rlps = "relapses")
 metric_file <- c(fails = "unfav", rlps = "rlps")
-lims <- list(fails = c(-0.30, 0.30), rlps = c(-0.40, 0.60))
 rows <- list(fails = c("rxuptk", "prop_mtt", "sens", "rxcomp"), rlps = c("rxuptk", "rxcomp", "prop_mtt", "sens")) # Bottom to top
 
 for (m in names(metric_labs)) {
@@ -100,13 +99,13 @@ for (m in names(metric_labs)) {
           geom_segment(data = points_m, aes(x = param, xend = param, y = 0, yend = val, colour = level),
                        linewidth = 7) +
           geom_hline(yintercept = 0, linetype = "dashed", colour = "#333333") +
-          coord_flip(ylim = lims[[m]]) +
+          coord_flip() +
           scale_colour_manual(values = c(`Low value` = "#83C5BE", `High value` = "#E29578"), name = NULL) +
           scale_x_discrete(labels = param_labs[levels(data_m$param)]) +
           scale_y_continuous(breaks = scales::breaks_pretty(), labels = scales::percent) +
           guides(colour = guide_legend(override.aes = list(linewidth = 4))) +
           labs(x = NULL, y = sprintf("Proportional change in %s vs. baseline parameters", metric_labs[[m]]),
-               subtitle = paste("One-way sensitivity analysis", tag)) +
+               subtitle = trimws(paste("One-way sensitivity analysis", tag))) +
           theme_light() +
           theme(text = element_text(family = "Open Sans"), plot.subtitle = element_text(size = 10), axis.title.x = element_text(size = 10),
                 legend.position = "bottom", panel.spacing.x = unit(1.5, "lines"), plot.margin = margin(5.5, 14, 5.5, 5.5)))
