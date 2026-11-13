@@ -31,7 +31,7 @@ ggplot() +
   scale_y_continuous(labels = scales::percent_format(accuracy = 1), breaks = seq(0, 1, 0.1), expand = expansion(mult = c(0.01, 0.01))) +
   scale_x_continuous(breaks = seq(0, 8, 1), expand = expansion(mult = c(0.01, 0.01))) +
   coord_cartesian(ylim = c(0, 1), xlim = c(0, 8)) +
-  labs(x = "Treatment duration (months)", y = "Failure/Relapse (%)") +
+  labs(x = "Treatment duration (months)", y = "Relapse (%)") +
   theme_light() +
   theme(text = element_text(family = "Open Sans"))
 dev.off()
@@ -58,7 +58,7 @@ ggplot() +
   scale_y_continuous(labels = scales::percent_format(accuracy = 1), breaks = seq(0, 1, 0.1), expand = expansion(mult = c(0.01, 0.01))) +
   scale_x_continuous(breaks = seq(0, 8, 1), expand = expansion(mult = c(0.01, 0.01))) +
   coord_cartesian(ylim = c(0, 1), xlim = c(0, 8)) +
-  labs(x = "Treatment duration (months)", y = "Failure/Relapse (%)") +
+  labs(x = "Treatment duration (months)", y = "Relapse (%)") +
   theme_light() +
   theme(text = element_text(family = "Open Sans"), legend.position = "none")
 dev.off()
