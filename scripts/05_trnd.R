@@ -73,7 +73,9 @@ trnd <- trnd %>%
 param_names <- c(sens = "BM sensitivity", rxuptk = "Treatment uptake", rxcomp = "Treatment completion", prop_mtt = "MTT distribution")
 
 param_labs <- imap_chr(trnd_range, function(rng, param) {
-  sprintf("%s\n(%s - %s)", param_names[[param]], scales::percent(rng[["lo"]]), scales::percent(rng[["hi"]]))
+  base_val <- params_base[[param]] %||% 0.95 # rxuptk NULL -> tree() default
+  sprintf("%s<br><span style='font-size:7pt'>Base: %s<br>Range: %s - %s</span>", param_names[[param]], scales::percent(base_val),
+          scales::percent(rng[["lo"]]), scales::percent(rng[["hi"]]))
 })
 
 metric_labs <- c(fails = "unfavourable outcomes", rlps = "relapses")
@@ -107,7 +109,7 @@ for (m in names(metric_labs)) {
           labs(x = NULL, y = sprintf("Proportional change in %s vs. baseline parameters", metric_labs[[m]]),
                subtitle = trimws(paste("One-way sensitivity analysis", tag))) +
           theme_light() +
-          theme(text = element_text(family = "Open Sans"), plot.subtitle = element_text(size = 10), axis.title.x = element_text(size = 10),
+          theme(text = element_text(family = "Open Sans"), plot.subtitle = element_text(size = 10), axis.title.x = element_text(size = 10), axis.text.y = ggtext::element_markdown(hjust = 1),
                 legend.position = "bottom", panel.spacing.x = unit(1.5, "lines"), plot.margin = margin(5.5, 14, 5.5, 5.5)))
   dev.off()
 }
