@@ -24,12 +24,18 @@ df <- import(here("data", "rlps_bmrc.csv")) %>%
   filter(str_detect(as.character(reg), "^[^/]*R[^/]*(/[^/]*R[^/]*)*$")) %>% # Rifampicin-containing regimens throughout
   filter(str_detect(as.character(reg), "Z")) %>% # Pyrazinamide-containing regimens anywhere
   select(dur, pop, rlps = rlps_pct) %>%
-  add_row(dur = 2, pop = 493, rlps = 0.1643) %>% # TRUNCATE (Paton et al. Lancet Infect Dis 2025)
-  add_row(dur = 4, pop = 1575, rlps = 0.0717) %>% # S31 (Dorman et al. N Engl J Med 2021)
-  add_row(dur = 4, pop = 372, rlps = 0.0591) %>% # RIFASHORT (Jindani et al. NEJM Evid 2023)
-  add_row(dur = 4, pop = 694, rlps = 0.1628) %>% # OFLOTUB (Merle et al. N Engl J Med 2014)
-  add_row(dur = 4, pop = 1119, rlps = 0.1475) %>% # REMoxTB (Gillespie et al. N Engl J Med 2014)
-  add_row(dur = 4, pop = 165, rlps = 0.1758) # RIFAQUIN (Jindani et al. N Engl J Med 2014)
+  add_row(dur = 2, pop = 184, rlps = 0.2228) %>% # TRUNCATE RL, 41/184 (Paton et al. Lancet Infect Dis 2025)
+  add_row(dur = 2, pop = 78, rlps = 0.1282) %>% # TRUNCATE RC, 10/78 (Paton et al. Lancet Infect Dis 2025)
+  add_row(dur = 2, pop = 42, rlps = 0.1429) %>% # TRUNCATE PL, 6/42 (Paton et al. Lancet Infect Dis 2025)
+  add_row(dur = 2, pop = 189, rlps = 0.1270) %>% # TRUNCATE BL, 24/189 (Paton et al. Lancet Infect Dis 2025)
+  add_row(dur = 4, pop = 784, rlps = 0.0536) %>% # S31 P, 42/784 (Dorman et al. N Engl J Med 2021)
+  add_row(dur = 4, pop = 791, rlps = 0.0898) %>% # S31 PM, 71/791 (Dorman et al. N Engl J Med 2021)
+  add_row(dur = 4, pop = 186, rlps = 0.0538) %>% # RIFASHORT 1200mg R, 10/186 (Jindani et al. NEJM Evid 2023)
+  add_row(dur = 4, pop = 186, rlps = 0.0645) %>% # RIFASHORT 1800mg R, 12/186 (Jindani et al. NEJM Evid 2023)
+  add_row(dur = 4, pop = 694, rlps = 0.1628) %>% # OFLOTUB G, 113/694 (Merle et al. N Engl J Med 2014)
+  add_row(dur = 4, pop = 568, rlps = 0.1215) %>% # REMoxTB M for E, 69/568 (Gillespie et al. N Engl J Med 2014)
+  add_row(dur = 4, pop = 551, rlps = 0.1742) %>% # REMoxTB M for H, 96/551 (Gillespie et al. N Engl J Med 2014)
+  add_row(dur = 4, pop = 165, rlps = 0.1758) # RIFAQUIN PM, 29/165 (Jindani et al. N Engl J Med 2014)
 
 # 2. Overall curve ======
 # 2.1 Generalised linear model with quasibinomial family
