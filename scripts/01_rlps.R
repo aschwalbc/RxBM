@@ -134,7 +134,7 @@ rm(s31)
 
 # 4. Treatment-need distribution =======
 # 4.1 Random draws of treatment-need distribution
-runs <- 100
+runs <- 1000
 uids <- replicate(runs, paste0(sample(LETTERS, 12, replace = TRUE), collapse = ""))
 
 dist_ucsf <- import(here("data", "dist_ucsf.csv")) %>%
