@@ -71,9 +71,10 @@ trnd <- map_dfr(names(sets), function(set) {
     left_join(base, by = c("bm", "metric")) %>%
     mutate(set = set, vs_base = (val - val_base) / val_base, .before = 1)
 })
+export(trnd, here("data", "runs_trnd.Rdata"))
 
 # 1.4 Tornado plots
-param_names <- c(sens = "BM sensitivity", rxuptk = "Treatment uptake", rxcomp = "Treatment completion", prop_mtt = "MTT distribution")
+param_names <- c(sens = "Biomarker performance", rxuptk = "Treatment uptake", rxcomp = "Treatment completion", prop_mtt = "MTT distribution")
 
 param_labs <- imap(trnd_range, function(ranges, set) {
   imap_chr(ranges, function(rng, param) {
