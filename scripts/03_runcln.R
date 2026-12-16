@@ -98,7 +98,11 @@ df <- params_unc %>%
         filter(component == "nocomp") %>%
         mutate(metric = "ncomp")
 
-      bind_rows(dalys, fails, rlps, ncomp) %>%
+      nuptk <- fails %>%
+        filter(component == "nouptk") %>%
+        mutate(metric = "nuptk")
+
+      bind_rows(dalys, fails, rlps, ncomp, nuptk) %>%
         mutate(uid = uid, bm = bm, .before = 1)
     })
   })
@@ -113,22 +117,24 @@ unc <- df %>%
          dif_fails = num_fails - num_fails[bm == "NoBM.6"],
          dif_rlps = num_rlps - num_rlps[bm == "NoBM.6"],
          dif_ncomp = num_ncomp - num_ncomp[bm == "NoBM.6"],
+         dif_nuptk = num_nuptk - num_nuptk[bm == "NoBM.6"],
          prp_dalys = dif_dalys / num_dalys[bm == "NoBM.6"],
          prp_fails = dif_fails / num_fails[bm == "NoBM.6"],
          prp_rlps = dif_rlps / num_rlps[bm == "NoBM.6"],
-         prp_ncomp = dif_ncomp / num_ncomp[bm == "NoBM.6"]) %>%
+         prp_ncomp = dif_ncomp / num_ncomp[bm == "NoBM.6"],
+         prp_nuptk = dif_nuptk / num_nuptk[bm == "NoBM.6"]) %>%
   ungroup()
 export(unc, here("data", paste0("runs_cln_unc", sfx, ".Rdata")))
 
 # 2.4 Plots of model outputs
-metric_labs <- c(dalys = "DALYs", fails = "unfavourable outcomes", rlps = "relapses", ncomp = "non-completions")
-metric_file <- c(dalys = "dalys", fails = "unfav", rlps = "rlps", ncomp = "ncomp")
-metric_cols <- c(dalys = "#006D77", fails = "#B5523B", rlps = "#E29578", ncomp = "#FFB4A2")
+metric_labs <- c(dalys = "DALYs", fails = "unfavourable outcomes", rlps = "relapses")
+metric_file <- c(dalys = "dalys", fails = "unfav", rlps = "rlps")
+metric_cols <- c(dalys = "#006D77", fails = "#B5523B", rlps = "#E29578")
 
 # 2.4.1 Plots of absolute numbers by component
 tot <- unc %>%
-  select(uid, bm, dalys = num_dalys, fails = num_fails, rlps = num_rlps, ncomp = num_ncomp) %>%
-  pivot_longer(c(dalys, fails, rlps, ncomp), names_to = "metric", values_to = "value") %>%
+  select(uid, bm, dalys = num_dalys, fails = num_fails, rlps = num_rlps) %>%
+  pivot_longer(c(dalys, fails, rlps), names_to = "metric", values_to = "value") %>%
   group_by(bm, metric) %>%
   summarise(med = median(value), lo = quantile(value, 0.025), hi = quantile(value, 0.975), .groups = "drop")
 
@@ -152,7 +158,7 @@ for (m in names(metric_labs)) {
                              expand = expansion(mult = c(0.01, 0.05))) +
           labs(x = NULL, y = NULL, subtitle = trimws(paste("Number of", metric_labs[m], "across BM strategies", tag))) +
           theme_light() +
-          theme(text = element_text(family = "Open Sans"), plot.subtitle = element_text(size = 10), legend.position = if (m %in% c("rlps", "ncomp")) "none" else "bottom"))
+          theme(text = element_text(family = "Open Sans"), plot.subtitle = element_text(size = 10), legend.position = if (m == "rlps") "none" else "bottom"))
   dev.off()
 }
 rm(df, tot)
@@ -160,8 +166,8 @@ rm(df, tot)
 # 2.4.2 Plots of numeric difference vs no BM use counterfactual
 comp <- unc %>%
   filter(bm != "NoBM.6") %>%
-  select(uid, bm, dalys = dif_dalys, fails = dif_fails, rlps = dif_rlps, ncomp = dif_ncomp) %>%
-  pivot_longer(cols = c(dalys, fails, rlps, ncomp), names_to = "metric", values_to = "value") %>%
+  select(uid, bm, dalys = dif_dalys, fails = dif_fails, rlps = dif_rlps) %>%
+  pivot_longer(cols = c(dalys, fails, rlps), names_to = "metric", values_to = "value") %>%
   group_by(bm, metric) %>%
   summarise(med = median(value), lo = quantile(value, 0.025), hi = quantile(value, 0.975), .groups = "drop") %>%
   mutate(bm = factor(bm, levels = bms[bms != "NoBM.6"]))
@@ -186,8 +192,8 @@ rm(comp)
 # 2.4.3 Plots of proportional difference vs no BM use counterfactual
 comp <- unc %>%
   filter(bm != "NoBM.6") %>%
-  select(uid, bm, dalys = prp_dalys, fails = prp_fails, rlps = prp_rlps, ncomp = prp_ncomp) %>%
-  pivot_longer(cols = c(dalys, fails, rlps, ncomp), names_to = "metric", values_to = "value") %>%
+  select(uid, bm, dalys = prp_dalys, fails = prp_fails, rlps = prp_rlps) %>%
+  pivot_longer(cols = c(dalys, fails, rlps), names_to = "metric", values_to = "value") %>%
   group_by(bm, metric) %>%
   summarise(med = median(value), lo = quantile(value, 0.025), hi = quantile(value, 0.975), .groups = "drop") %>%
   mutate(bm = factor(bm, levels = bms[bms != "NoBM.6"]))
